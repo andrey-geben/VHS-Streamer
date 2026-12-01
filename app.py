@@ -407,7 +407,7 @@ def _mediamtx_watchdog():
             # Бывает, что при старте путь не создался (занят, гонка с API).
             # Тогда он появлялся только при добавлении исходящего потока.
             _restored = False
-            for cid, cam in list(cameras.items()):
+            for cid, cam in list(globals().get("cameras", {}).items()):
                 name = f"__raw_{cid}"
                 try:
                     if mediamtx.get_path_status(name) is None:

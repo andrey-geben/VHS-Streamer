@@ -1,0 +1,10 @@
+# VHS-Streamer — зависимости для Linux-сервера.
+# NumPy/OpenCV закреплены: старые CPU (AMD Phenom и подобные) без AVX
+# не могут использовать свежие manylinux-колёса.
+Flask==3.0.3
+Werkzeug==3.0.3
+PyYAML==6.0.2
+requests==2.32.3
+psutil==6.0.0
+numpy==1.26.4
+opencv-python-headless==4.10.0.84

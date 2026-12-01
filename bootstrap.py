@@ -330,6 +330,50 @@ def install_ffmpeg(force: bool = False) -> bool:
     target_ffmpeg = BIN_DIR / FFMPEG_BIN
     target_ffprobe = BIN_DIR / FFPROBE_BIN
 
+    # На Linux системный FFmpeg надёжнее статической сборки: последняя
+    # может падать в segfault при RTSP-публикации на старых CPU.
+    if IS_LINUX:
+        system_ffmpeg = shutil.which("ffmpeg")
+        system_ffprobe = shutil.which("ffprobe")
+        if system_ffmpeg and system_ffprobe:
+            BIN_DIR.mkdir(parents=True, exist_ok=True)
+            changed = False
+            for target, source in (
+                (target_ffmpeg, system_ffmpeg),
+                (target_ffprobe, system_ffprobe),
+            ):
+                src = Path(source).resolve()
+                try:
+                    current = target.resolve() if target.exists() else None
+                except OSError:
+                    current = None
+                if current == src:
+                    continue
+                if target.is_symlink():
+                    target.unlink()
+                elif target.exists():
+                    backup = target.with_name(target.name + ".static.bak")
+                    if not backup.exists():
+                        target.rename(backup)
+                    else:
+                        target.unlink()
+                target.symlink_to(src)
+                changed = True
+
+            marker = _load_marker()
+            marker["ffmpeg"] = {
+                "source": "system",
+                "ffmpeg": str(Path(system_ffmpeg).resolve()),
+                "ffprobe": str(Path(system_ffprobe).resolve()),
+                "installed_at": time.time(),
+            }
+            _save_marker(marker)
+            _log(
+                "FFmpeg: используется системный "
+                f"({Path(system_ffmpeg).resolve()})"
+            )
+            return changed
+
     if target_ffmpeg.exists() and target_ffprobe.exists() and not force:
         _log(f"FFmpeg: уже установлен ({target_ffmpeg})")
         return False

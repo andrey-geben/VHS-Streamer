@@ -314,6 +314,17 @@ class MediaMTXManager:
         """Жив ли процесс MediaMTX."""
         return bool(self.process) and self.process.poll() is None
 
+    def is_api_ready(self, timeout: float = 2.0) -> bool:
+        """Отвечает ли HTTP API MediaMTX на 9997."""
+        try:
+            r = requests.get(
+                f"{MEDIAMTX_API}/v3/config/global/get",
+                timeout=timeout,
+            )
+            return r.status_code == 200
+        except requests.RequestException:
+            return False
+
     def restart(self) -> bool:
         """Перезапуск после падения. True — удалось поднять."""
         try:

@@ -403,6 +403,11 @@ def _mediamtx_watchdog():
                 if mediamtx.restart():
                     logger.info("MediaMTX перезапущен")
                 continue
+            if not mediamtx.is_api_ready():
+                logger.warning("MediaMTX API не отвечает — перезапускаю")
+                if mediamtx.restart():
+                    logger.info("MediaMTX перезапущен после отказа API")
+                continue
 
             # Бывает, что при старте путь не создался (занят, гонка с API).
             # Тогда он появлялся только при добавлении исходящего потока.

@@ -1011,9 +1011,13 @@ async function checkAnalogSignals() {
         _analogSignalDevices.forEach((d, idx) => {
             if (d.has_signal) active += 1;
             const tr = document.createElement('tr');
-            const signal = d.has_signal
-                ? '<span style="color:#35c46a;font-weight:600">есть сигнал</span>'
-                : '<span style="color:#c46a35">нет сигнала</span>';
+            const weak = d.has_signal &&
+                String(d.status || '').toLowerCase().includes('no hsync');
+            const signal = !d.has_signal
+                ? '<span style="color:#c46a35">нет сигнала</span>'
+                : (weak
+                    ? '<span style="color:#e0a030">кадр есть, нет hsync</span>'
+                    : '<span style="color:#35c46a;font-weight:600">есть сигнал</span>');
             const action = d.has_signal
                 ? '<button class="btn" style="padding:4px 10px; font-size:0.85em" ' +
                   'onclick="addAnalogSignalDevice(' + idx + ')">+ Добавить</button>'

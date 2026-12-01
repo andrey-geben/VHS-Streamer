@@ -204,11 +204,10 @@ def _probe_analog_input(path: str) -> dict:
         raw = (inp.stdout or inp.stderr or "").strip()
         status = raw
         low = raw.lower()
-        has_signal = (
-            "signal" in low
-            and "no signal" not in low
-            and "no hsync" not in low
-        )
+        # "no signal" — сигнала нет. "no hsync lock" — сигнал/кадр может
+        # быть, но драйвер не подтверждает синхронизацию (встречается на
+        # Techwell); такой вход нельзя отбрасывать.
+        has_signal = bool(raw) and "no signal" not in low
     except Exception as exc:
         error = str(exc)
 

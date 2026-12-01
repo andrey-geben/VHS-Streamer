@@ -834,6 +834,27 @@ def api_list_local_devices():
     return jsonify({"devices": devices})
 
 
+@settings_bp.route("/api/devices/analog-signals", methods=["GET"])
+@login_required
+def api_probe_analog_signals():
+    """
+    Проверяет наличие сигнала на всех аналоговых входах /dev/video*.
+    Работает только на Linux; на других платформах возвращает пустой список.
+    """
+    try:
+        from device_discovery import probe_analog_signals
+        devices = probe_analog_signals()
+    except Exception as exc:
+        logger.exception("Ошибка проверки аналоговых входов")
+        return jsonify({
+            "error": f"Не удалось проверить аналоговые входы: {exc}",
+            "devices": [],
+        }), 500
+
+    logger.info("Проверка аналоговых входов: найдено %d", len(devices))
+    return jsonify({"devices": devices})
+
+
 
 # ======================================================================
 # API: проверка наличия аудио в потоке IP-камеры

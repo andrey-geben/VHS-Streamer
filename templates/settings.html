@@ -65,6 +65,9 @@
         <button class="btn" onclick="discoverLocalDevices()" id="btn-discover-local">
             🔍 Найти локальные устройства
         </button>
+        <button class="btn" onclick="checkAnalogSignals()" id="btn-check-analog-signal">
+            📡 Проверить сигнал на аналоговых входах
+        </button>
         <span class="muted" id="discover-local-status"
               style="margin-left:10px; font-size:0.9em"></span>
     </div>
@@ -77,6 +80,21 @@
                     <th>Транспорт</th>
                     <th>Индекс</th>
                     <th>Источник</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <div id="analog-signal-results" style="display:none; margin-bottom:16px">
+        <table id="analog-signal-table">
+            <thead>
+                <tr>
+                    <th>Вход</th>
+                    <th>Карта</th>
+                    <th>Индекс</th>
+                    <th>Сигнал</th>
                     <th>Действия</th>
                 </tr>
             </thead>
@@ -971,6 +989,59 @@ function detectVendorClient(url) {
 // ЛОКАЛЬНЫЕ УСТРОЙСТВА (DirectShow / V4L2)
 // =====================================================================
 let _localDevices = [];
+let _analogSignalDevices = [];
+
+async function checkAnalogSignals() {
+    const btn = document.getElementById('btn-check-analog-signal');
+    const status = document.getElementById('discover-local-status');
+    const results = document.getElementById('analog-signal-results');
+    btn.disabled = true;
+    status.textContent = 'проверяю аналоговые входы...';
+    try {
+        const r = await api('GET', '/api/devices/analog-signals');
+        _analogSignalDevices = r.devices || [];
+        const tbody = document.querySelector('#analog-signal-table tbody');
+        tbody.innerHTML = '';
+        if (_analogSignalDevices.length === 0) {
+            results.style.display = 'none';
+            status.textContent = 'аналоговые входы не найдены';
+            return;
+        }
+        let active = 0;
+        _analogSignalDevices.forEach((d, idx) => {
+            if (d.has_signal) active += 1;
+            const tr = document.createElement('tr');
+            const signal = d.has_signal
+                ? '<span style="color:#35c46a;font-weight:600">есть сигнал</span>'
+                : '<span style="color:#c46a35">нет сигнала</span>';
+            const action = d.has_signal
+                ? '<button class="btn" style="padding:4px 10px; font-size:0.85em" ' +
+                  'onclick="addAnalogSignalDevice(' + idx + ')">+ Добавить</button>'
+                : '<button class="btn" disabled style="padding:4px 10px; font-size:0.85em; opacity:0.5">—</button>';
+            tr.innerHTML =
+                '<td>' + escapeHtml(d.source || '') + '</td>' +
+                '<td>' + escapeHtml(d.name || '') + '</td>' +
+                '<td>' + escapeHtml(String(d.capture_index)) + '</td>' +
+                '<td>' + signal + '</td>' +
+                '<td>' + action + '</td>';
+            tbody.appendChild(tr);
+        });
+        results.style.display = 'block';
+        status.textContent = 'входов: ' + _analogSignalDevices.length +
+            ', с сигналом: ' + active;
+    } catch (e) {
+        status.textContent = 'ошибка: ' + e.message;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function addAnalogSignalDevice(idx) {
+    const d = _analogSignalDevices[idx];
+    if (!d) return;
+    _localDevices.push(d);
+    addLocalDevice(_localDevices.length - 1);
+}
 
 async function discoverLocalDevices() {
     const btn = document.getElementById('btn-discover-local');

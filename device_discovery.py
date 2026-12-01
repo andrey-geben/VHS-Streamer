@@ -173,6 +173,80 @@ def discover_local_devices() -> list[dict]:
 
 
 # ======================================================================
+# Проверка наличия видеосигнала на аналоговых входах (Linux)
+# ======================================================================
+def _probe_analog_input(path: str) -> dict:
+    """Проверяет один /dev/videoN. Не бросает исключения наружу."""
+    m = re.search(r"(\d+)$", path)
+    idx = int(m.group(1)) if m else -1
+    name = path
+    status = ""
+    has_signal = False
+    error = ""
+
+    try:
+        info = subprocess.run(
+            ["v4l2-ctl", "-d", path, "--info"],
+            capture_output=True, text=True, timeout=3,
+        )
+        for line in info.stdout.splitlines():
+            if line.strip().startswith("Card type"):
+                name = line.split(":", 1)[1].strip() or path
+                break
+    except Exception as exc:
+        error = str(exc)
+
+    try:
+        inp = subprocess.run(
+            ["v4l2-ctl", "-d", path, "--get-input"],
+            capture_output=True, text=True, timeout=3,
+        )
+        raw = (inp.stdout or inp.stderr or "").strip()
+        status = raw
+        low = raw.lower()
+        has_signal = (
+            "signal" in low
+            and "no signal" not in low
+            and "no hsync" not in low
+        )
+    except Exception as exc:
+        error = str(exc)
+
+    return {
+        "name": name,
+        "type": "analog",
+        "transport": "v4l2",
+        "capture_index": idx,
+        "source": path,
+        "id_suggested": f"v4l2_{idx}",
+        "has_signal": has_signal,
+        "status": status,
+        "error": error,
+    }
+
+
+def probe_analog_signals() -> list[dict]:
+    """
+    Проверяет все /dev/video* и возвращает список с полем has_signal.
+
+    Проверка параллельная: 8–16 входов не должны блокировать UI на минуту.
+    """
+    if not IS_LINUX:
+        return []
+
+    paths = sorted(glob.glob("/dev/video*"))
+    if not paths:
+        return []
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=min(8, len(paths))) as pool:
+        devices = list(pool.map(_probe_analog_input, paths))
+
+    return sorted(devices, key=lambda d: d.get("capture_index", -1))
+
+
+# ======================================================================
 # Проверка модуля вручную (не для production)
 # ======================================================================
 if __name__ == "__main__":

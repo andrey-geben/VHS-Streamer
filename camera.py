@@ -70,6 +70,8 @@ class Camera:
         self.event_record_duration: int = int(
             config.get("event_record_duration", 30)
         )
+        self.event_pre_seconds: int = int(config.get("event_pre_seconds", 2))
+        self.event_post_seconds: int = int(config.get("event_post_seconds", 2))
         self.event_topics: list = list(config.get("event_topics") or [])
         # --- Motion detection (OpenCV) — per-camera override ---
         # True/None = включено (по умолчанию), False = явно выключено.

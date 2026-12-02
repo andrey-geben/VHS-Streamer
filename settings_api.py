@@ -377,6 +377,8 @@ def _camera_to_dict(cam: Camera) -> dict:
         "record": getattr(cam, "record", False),
         "record_mode": getattr(cam, "record_mode", "off"),
         "event_record_duration": getattr(cam, "event_record_duration", 30),
+        "event_pre_seconds": getattr(cam, "event_pre_seconds", 2),
+        "event_post_seconds": getattr(cam, "event_post_seconds", 2),
         "event_topics": getattr(cam, "event_topics", []),
         "motion_detection_enabled": getattr(
             cam, "motion_detection_enabled", True
@@ -499,6 +501,15 @@ def _build_camera_cfg_from_payload(payload: dict, cam_id: str) -> tuple[dict, st
     except (TypeError, ValueError):
         event_record_duration = 30
 
+    try:
+        event_pre_seconds = max(0, min(30, int(payload.get("event_pre_seconds", 2))))
+    except (TypeError, ValueError):
+        event_pre_seconds = 2
+    try:
+        event_post_seconds = max(0, min(30, int(payload.get("event_post_seconds", 2))))
+    except (TypeError, ValueError):
+        event_post_seconds = 2
+
     raw_topics = payload.get("event_topics")
     if isinstance(raw_topics, list):
         allowed = {"motion", "input", "tamper", "storage", "network"}
@@ -537,6 +548,8 @@ def _build_camera_cfg_from_payload(payload: dict, cam_id: str) -> tuple[dict, st
         "archive_path": archive_path,
         "record_mode": record_mode,
         "event_record_duration": event_record_duration,
+        "event_pre_seconds": event_pre_seconds,
+        "event_post_seconds": event_post_seconds,
         "event_topics": event_topics,
         "transport": payload.get("transport") or None,
         "open_timeout_ms": int(payload.get("open_timeout_ms", 5000)),
@@ -1495,6 +1508,15 @@ def api_onvif_add_camera():
     except (TypeError, ValueError):
         event_record_duration = 30
 
+    try:
+        event_pre_seconds = max(0, min(30, int(payload.get("event_pre_seconds", 2))))
+    except (TypeError, ValueError):
+        event_pre_seconds = 2
+    try:
+        event_post_seconds = max(0, min(30, int(payload.get("event_post_seconds", 2))))
+    except (TypeError, ValueError):
+        event_post_seconds = 2
+
     raw_topics = payload.get("event_topics")
     if isinstance(raw_topics, list):
         allowed = {"motion", "input", "tamper", "storage", "network"}
@@ -1518,6 +1540,8 @@ def api_onvif_add_camera():
         "archive_path": "",
         "record_mode": record_mode,
         "event_record_duration": event_record_duration,
+        "event_pre_seconds": event_pre_seconds,
+        "event_post_seconds": event_post_seconds,
         "event_topics": event_topics,
         "transport": "tcp",
         "open_timeout_ms": 5000,

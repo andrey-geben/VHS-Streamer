@@ -546,9 +546,17 @@
 
             <!-- Параметры записи по событиям -->
             <div class="form-row" id="row-event-duration" style="display:none">
-                <label>Длительность записи (сек)</label>
+                <label>Максимум записи (сек)</label>
                 <input type="number" id="m-event-duration" value="30"
                        min="5" max="3600">
+            </div>
+            <div class="form-row" id="row-event-pre" style="display:none">
+                <label>До события (сек)</label>
+                <input type="number" id="m-event-pre" value="2" min="0" max="30">
+            </div>
+            <div class="form-row" id="row-event-post" style="display:none">
+                <label>После события (сек)</label>
+                <input type="number" id="m-event-post" value="2" min="0" max="30">
             </div>
             <p class="hint" id="event-duration-hint"
                style="display:none;
@@ -557,8 +565,9 @@
                       color:#8b96a5;
                       line-height:1.5;
                       margin-top:-4px;">
-                Сколько секунд писать после срабатывания события. Если за это
-                время приходит новое событие — запись продлевается.
+                В архив попадёт клип: несколько секунд до начала события,
+                само событие и несколько секунд после окончания. Если
+                событие не завершилось — используется максимум записи.
             </p>
 
             <div class="form-row" id="row-event-topics"
@@ -1283,6 +1292,8 @@ function onRecordModeChange() {
 
     const isEvents = (mode === 'events');
     document.getElementById('row-event-duration').style.display = isEvents ? 'grid' : 'none';
+    document.getElementById('row-event-pre').style.display = isEvents ? 'grid' : 'none';
+    document.getElementById('row-event-post').style.display = isEvents ? 'grid' : 'none';
     document.getElementById('event-duration-hint').style.display = isEvents ? 'block' : 'none';
     document.getElementById('row-event-topics').style.display = isEvents ? 'grid' : 'none';
 }
@@ -1338,6 +1349,12 @@ function openCameraModal(cameraId) {
         document.getElementById('m-record-mode').value = mode;
         document.getElementById('m-event-duration').value =
             c.event_record_duration || 30;
+        document.getElementById('m-event-pre').value =
+            (c.event_pre_seconds === undefined || c.event_pre_seconds === null)
+                ? 2 : c.event_pre_seconds;
+        document.getElementById('m-event-post').value =
+            (c.event_post_seconds === undefined || c.event_post_seconds === null)
+                ? 2 : c.event_post_seconds;
 
         const topics = c.event_topics || ['motion', 'input', 'tamper'];
         document.querySelectorAll('.m-event-topic').forEach(cb => {
@@ -1372,6 +1389,8 @@ function openCameraModal(cameraId) {
             '<option value="">— сначала выберите вендора —</option>';
         document.getElementById('m-record-mode').value = 'off';
         document.getElementById('m-event-duration').value = 30;
+        document.getElementById('m-event-pre').value = 2;
+        document.getElementById('m-event-post').value = 2;
         document.querySelectorAll('.m-event-topic').forEach(cb => {
             cb.checked = (cb.value === 'motion');
         });
@@ -1455,6 +1474,8 @@ async function saveCamera() {
         record_mode: recordMode,
         archive_path: document.getElementById('m-archive-path').value.trim(),
         event_record_duration: parseInt(document.getElementById('m-event-duration').value) || 30,
+        event_pre_seconds: parseInt(document.getElementById('m-event-pre').value) || 0,
+        event_post_seconds: parseInt(document.getElementById('m-event-post').value) || 0,
         event_topics: eventTopics,
         has_audio: hasAudio,
         audio: document.getElementById('m-audio').checked,

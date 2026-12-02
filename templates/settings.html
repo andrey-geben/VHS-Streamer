@@ -492,14 +492,16 @@
                     <option value="udp">udp</option>
                 </select></div>
 
-            <div class="form-row"><label>FPS</label>
-                <input type="number" id="m-fps" value="25" min="1" max="60"></div>
+            <div class="form-row"><label>FPS показа</label>
+                <input type="number" id="m-fps" value="10" min="1" max="60">
+                <span class="muted">рекомендуется 10 для просмотра/детекции</span></div>
 
-            <div class="form-row"><label>Ширина</label>
-                <input type="number" id="m-width" value="640"></div>
+            <div class="form-row"><label>Ширина показа</label>
+                <input type="number" id="m-width" value="640">
+                <span class="muted">рекомендуется 640×360</span></div>
 
-            <div class="form-row"><label>Высота</label>
-                <input type="number" id="m-height" value="480"></div>
+            <div class="form-row"><label>Высота показа</label>
+                <input type="number" id="m-height" value="360"></div>
 
             <!-- Аудио -->
             <div class="form-row checkbox-row" id="row-audio-enable"
@@ -1355,9 +1357,9 @@ function openCameraModal(cameraId) {
         document.getElementById('m-source').value = '';
         document.getElementById('m-capture-index').value = '';
         document.getElementById('m-transport').value = '';
-        document.getElementById('m-fps').value = 25;
+        document.getElementById('m-fps').value = 10;
         document.getElementById('m-width').value = 640;
-        document.getElementById('m-height').value = 480;
+        document.getElementById('m-height').value = 360;
         document.getElementById('m-audio').checked = false;
         document.getElementById('m-archive-path').value = '';
         document.getElementById('probe-audio-status').textContent = '';
@@ -1446,9 +1448,9 @@ async function saveCamera() {
         source: document.getElementById('m-source').value.trim(),
         capture_index: ciRaw === '' ? null : parseInt(ciRaw, 10),
         transport: document.getElementById('m-transport').value || null,
-        fps: parseInt(document.getElementById('m-fps').value) || 25,
+        fps: parseInt(document.getElementById('m-fps').value) || 10,
         width: parseInt(document.getElementById('m-width').value) || 640,
-        height: parseInt(document.getElementById('m-height').value) || 480,
+        height: parseInt(document.getElementById('m-height').value) || 360,
         record: (recordMode !== 'off'),
         record_mode: recordMode,
         archive_path: document.getElementById('m-archive-path').value.trim(),

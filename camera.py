@@ -35,9 +35,9 @@ class Camera:
         except (TypeError, ValueError):
             self.capture_index = None
 
-        self.fps: int = int(config.get("fps", 25))
+        self.fps: int = int(config.get("fps", 10))
         self.width: int = int(config.get("width", 640))
-        self.height: int = int(config.get("height", 480))
+        self.height: int = int(config.get("height", 360))
         self.transport: str | None = config.get("transport")
         self.open_timeout_ms: int = int(config.get("open_timeout_ms", 5000))
         self.read_timeout_ms: int = int(config.get("read_timeout_ms", 5000))

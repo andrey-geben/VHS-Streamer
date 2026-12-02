@@ -86,6 +86,11 @@ archive:
 #     type: ip
 #     source: "rtsp://user:pass@192.168.1.100:554/stream1"
 #     transport: "tcp"
+#     # Рекомендуемый субпоток для показа и детекции:
+#     fps: 10
+#     width: 640
+#     height: 360
+#     # Запись из raw-потока идёт копированием (без перекодирования).
 cameras: []
 
 streams: []

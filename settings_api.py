@@ -239,11 +239,11 @@ def _archive_estimate(days: int, path: str = "") -> dict:
         if cam.get("enabled") is False:
             continue
         try:
-            w = int(cam.get("width") or 1280)
-            h = int(cam.get("height") or 720)
-            fps = int(cam.get("fps") or 25)
+            w = int(cam.get("width") or 640)
+            h = int(cam.get("height") or 360)
+            fps = int(cam.get("fps") or 10)
         except (TypeError, ValueError):
-            w, h, fps = 1280, 720, 25
+            w, h, fps = 640, 360, 10
         # 0.09 бит/пиксель, но не меньше 0.6 и не больше 8 Мбит/с.
         mbps = max(0.6, min(8.0, w * h * max(fps, 1) * 0.09 / 1_000_000))
         total_mbps += mbps
@@ -530,9 +530,9 @@ def _build_camera_cfg_from_payload(payload: dict, cam_id: str) -> tuple[dict, st
         "type": ctype,
         "source": source,
         "capture_index": capture_index,
-        "fps": int(payload.get("fps", 25)),
+        "fps": int(payload.get("fps", 10)),
         "width": int(payload.get("width", 640)),
-        "height": int(payload.get("height", 480)),
+        "height": int(payload.get("height", 360)),
         "record": record,
         "archive_path": archive_path,
         "record_mode": record_mode,
@@ -1510,9 +1510,9 @@ def api_onvif_add_camera():
         "type": "ip",
         "source": rtsp_url,
         "capture_index": None,
-        "fps": int(payload.get("fps", 25)),
-        "width": int(payload.get("width", 1280)),
-        "height": int(payload.get("height", 720)),
+        "fps": int(payload.get("fps", 10)),
+        "width": int(payload.get("width", 640)),
+        "height": int(payload.get("height", 360)),
         # record = (record_mode != "off") — согласовано с record_mode
         "record": (record_mode != "off"),
         "archive_path": "",

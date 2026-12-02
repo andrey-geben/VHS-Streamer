@@ -10,6 +10,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request
 
 import auth as auth_mod
 from __version__ import __version__
+from preview import raw_path_name
 
 integration_bp = Blueprint("integrations", __name__)
 
@@ -29,6 +30,7 @@ def info():
         "capabilities": ["rtsp", "archive", "onvif_events", "ptz", "motion"],
         "endpoints": {
             "streams": "/api/integration/streams",
+            "cameras": "/api/integration/cameras",
             "info": "/api/integration/info",
         },
     })
@@ -78,6 +80,34 @@ def stream_urls():
             "webrtc_url": f"http://{auth}{host}:8889{path}/",
         })
     return jsonify({"streams": result, "host": host})
+
+
+@integration_bp.get("/api/integration/cameras")
+@auth_mod.login_required
+def camera_streams():
+    """Камеры Streamer с готовыми WebRTC-URL (raw-путь MediaMTX)."""
+    cfg = current_app.config.get("APP_CONFIG", {}) or {}
+    host = (request.host or "127.0.0.1").split(":")[0]
+    token = auth_mod.create_mtx_token("admin")
+    auth = f"admin:{quote(token)}@"
+    result = []
+    for cam in cfg.get("cameras", []):
+        if cam.get("enabled") is False:
+            continue
+        cam_id = str(cam.get("id") or "").strip()
+        if not cam_id:
+            continue
+        path = raw_path_name(cam_id)
+        result.append({
+            "camera_id": cam_id,
+            "name": cam.get("name") or cam_id,
+            "type": cam.get("type") or "ip",
+            "source": cam.get("source") or "",
+            "path": path,
+            "webrtc_url": f"http://{auth}{host}:8889/{path}/",
+            "requires_auth": True,
+        })
+    return jsonify({"cameras": result, "host": host})
 
 
 @integration_bp.get("/system")

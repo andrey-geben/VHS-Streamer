@@ -160,6 +160,133 @@ def _archive_storage_status():
     return result
 
 
+def _archive_mounts():
+    """
+    Список доступных внешних носителей для мастера архива.
+
+    На Linux показываем отдельные точки монтирования (кроме системных),
+    на Windows — не системные диски.
+    """
+    mounts = []
+    if os.name == "nt":
+        system_drive = os.environ.get("SystemDrive", "C:").lower()
+        import string
+        for letter in string.ascii_uppercase:
+            root = Path(f"{letter}:\\")
+            if not root.exists() or root.drive.lower() == system_drive:
+                continue
+            try:
+                usage = shutil.disk_usage(root)
+            except OSError:
+                continue
+            mounts.append({
+                "path": str(root),
+                "device": str(root),
+                "fstype": "drive",
+                "total_gb": round(usage.total / (1024 ** 3), 1),
+                "free_gb": round(usage.free / (1024 ** 3), 1),
+                "writable": os.access(root, os.W_OK),
+            })
+        return mounts
+
+    try:
+        import psutil
+        parts = psutil.disk_partitions(all=False)
+    except Exception:
+        return mounts
+
+    skip = {"/", "/boot", "/boot/efi", "/dev", "/proc", "/sys", "/run"}
+    skip_fs = {"squashfs", "tmpfs", "devtmpfs", "overlay", "proc", "sysfs"}
+    seen = set()
+    for part in parts:
+        mount = str(part.mountpoint or "")
+        if not mount or mount in skip or mount in seen:
+            continue
+        if mount.startswith("/snap/") or str(part.fstype or "").lower() in skip_fs:
+            continue
+        if not os.access(mount, os.W_OK):
+            continue
+        seen.add(mount)
+        try:
+            usage = shutil.disk_usage(mount)
+        except OSError:
+            continue
+        mounts.append({
+            "path": mount,
+            "device": str(part.device or ""),
+            "fstype": str(part.fstype or ""),
+            "total_gb": round(usage.total / (1024 ** 3), 1),
+            "free_gb": round(usage.free / (1024 ** 3), 1),
+            "writable": os.access(mount, os.W_OK),
+        })
+    return sorted(mounts, key=lambda m: m["path"])
+
+
+def _archive_estimate(days: int, path: str = "") -> dict:
+    """
+    Оценка объёма архива.
+
+    Ориентир по битрейту: 0.09 бит/пиксель (H.264/MP4V), плюс 15% запаса
+    на контейнер и колебания сцены. Это не точный расчёт кодека, но
+    достаточно для выбора глубины хранения.
+    """
+    st = _state()
+    cams = st["config"].get("cameras", []) or []
+    per_camera = []
+    total_mbps = 0.0
+
+    for cam in cams:
+        if cam.get("enabled") is False:
+            continue
+        try:
+            w = int(cam.get("width") or 1280)
+            h = int(cam.get("height") or 720)
+            fps = int(cam.get("fps") or 25)
+        except (TypeError, ValueError):
+            w, h, fps = 1280, 720, 25
+        # 0.09 бит/пиксель, но не меньше 0.6 и не больше 8 Мбит/с.
+        mbps = max(0.6, min(8.0, w * h * max(fps, 1) * 0.09 / 1_000_000))
+        total_mbps += mbps
+        per_camera.append({
+            "id": cam.get("id"),
+            "name": cam.get("name"),
+            "width": w,
+            "height": h,
+            "fps": fps,
+            "mbps": round(mbps, 2),
+        })
+
+    days = max(1, min(int(days or 30), 3650))
+    # байты = Мбит/с * 1e6 / 8 * секунды
+    required_gb = total_mbps * 1_000_000 / 8 * 86400 * days / (1024 ** 3)
+    required_gb *= 1.15
+    required_gb = round(required_gb, 1)
+
+    free_gb = 0.0
+    path_exists = False
+    if path:
+        try:
+            p = Path(path).expanduser()
+            if p.exists() and p.is_dir():
+                path_exists = True
+                free_gb = round(shutil.disk_usage(p).free / (1024 ** 3), 1)
+        except OSError:
+            pass
+
+    return {
+        "days": days,
+        "cameras_count": len(per_camera),
+        "per_camera": per_camera,
+        "total_mbps": round(total_mbps, 2),
+        "required_gb": required_gb,
+        "recommended_gb": int(required_gb * 1.1 + 0.999),
+        "path": path,
+        "path_exists": path_exists,
+        "free_gb": free_gb,
+        "fits": bool(path_exists and free_gb >= required_gb),
+    }
+
+
 def _serialize_config(cfg: dict, is_admin: bool) -> dict:
     c = copy.deepcopy(cfg)
     if is_admin:
@@ -903,7 +1030,20 @@ def api_get_archive():
     st = _state()
     data = dict(st["config"].get("archive", {}))
     data["storage"] = _archive_storage_status()
+    data["mounts"] = _archive_mounts()
     return jsonify(data)
+
+
+@settings_bp.route("/api/archive/estimate", methods=["POST"])
+@login_required
+def api_archive_estimate():
+    payload = request.get_json(silent=True) or {}
+    try:
+        days = int(payload.get("days") or 30)
+    except (TypeError, ValueError):
+        days = 30
+    path = str(payload.get("path") or "").strip()
+    return jsonify(_archive_estimate(days, path))
 
 
 @settings_bp.route("/api/archive/config", methods=["POST"])

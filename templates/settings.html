@@ -124,33 +124,50 @@
 
 <!-- ============= АРХИВ ============= -->
 <div class="card">
-    <h3 style="margin-top:0">Архив (циклическая запись)</h3>
+    <h3 style="margin-top:0; display:flex; justify-content:space-between; align-items:center; gap:12px">
+        <span>Архив (циклическая запись)</span>
+        <button class="btn" onclick="openArchiveWizard()">Настроить архив</button>
+    </h3>
     <input type="checkbox" id="arch-enabled" hidden>
-    <div class="form-row"><label>Внешний носитель</label>
-        <b id="arch-storage-status">проверка…</b></div>
-    <p class="muted" id="arch-storage-reason" style="margin-top:-4px; margin-bottom:12px"></p>
-    <div class="form-row"><label>Путь архива (общий)</label>
-        <input type="text" id="arch-path" placeholder="/mnt/vhs-archive"></div>
-    <p class="muted" style="margin-top:-4px; margin-bottom:12px">
-        Запись возможна только на отдельный внешний носитель. Если он не
-        подключён или путь указывает на системный диск, запись не активна.
-    </p>
-    <div class="form-row"><label>Длина сегмента (мин)</label>
-        <input type="number" id="arch-segment" min="1" max="120"></div>
-    <div class="form-row"><label>Лимит по размеру (ГБ)</label>
-        <input type="number" id="arch-size" min="1"></div>
-    <div class="form-row"><label>Хранить (дней)</label>
-        <input type="number" id="arch-age" min="1"></div>
-    <div class="form-row"><label>Кодек</label>
-        <select id="arch-codec">
-            <option value="mp4v">mp4v (MP4)</option>
-            <option value="XVID">XVID (AVI)</option>
-            <option value="MJPG">MJPG (AVI)</option>
-        </select></div>
-    <div class="form-row"><label>Расширение</label>
-        <input type="text" id="arch-ext"></div>
-    <button class="btn" onclick="saveArchive()">Сохранить</button>
-    <p class="muted">Изменение общего пути архива требует перезапуска сервера.</p>
+    <div style="background:#14161a; border:1px solid #2a2f37; border-radius:8px;
+                padding:14px 16px; margin-bottom:14px">
+        <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap">
+            <div>
+                <span class="muted" style="font-size:0.85em">Внешний носитель</span><br>
+                <b id="arch-wizard-status">не настроен</b>
+            </div>
+            <div style="text-align:right">
+                <span class="muted" style="font-size:0.85em">Глубина архива</span><br>
+                <b id="arch-wizard-depth">—</b>
+            </div>
+        </div>
+        <p class="muted" id="arch-wizard-reason" style="margin:8px 0 0"></p>
+        <p id="arch-wizard-estimate" style="margin:8px 0 0; font-size:0.9em"></p>
+    </div>
+
+    <details id="archive-advanced">
+        <summary class="muted" style="cursor:pointer; margin-bottom:10px">
+            Дополнительные параметры
+        </summary>
+        <div class="form-row"><label>Путь архива (общий)</label>
+            <input type="text" id="arch-path" placeholder="/mnt/vhs-archive"></div>
+        <div class="form-row"><label>Длина сегмента (мин)</label>
+            <input type="number" id="arch-segment" min="1" max="120"></div>
+        <div class="form-row"><label>Лимит по размеру (ГБ)</label>
+            <input type="number" id="arch-size" min="1"></div>
+        <div class="form-row"><label>Хранить (дней)</label>
+            <input type="number" id="arch-age" min="1"></div>
+        <div class="form-row"><label>Кодек</label>
+            <select id="arch-codec">
+                <option value="mp4v">mp4v (MP4)</option>
+                <option value="XVID">XVID (AVI)</option>
+                <option value="MJPG">MJPG (AVI)</option>
+            </select></div>
+        <div class="form-row"><label>Расширение</label>
+            <input type="text" id="arch-ext"></div>
+        <button class="btn" onclick="saveArchive()">Сохранить параметры</button>
+        <p class="muted">Изменение общего пути архива требует перезапуска сервера.</p>
+    </details>
 </div>
 
 <!-- ============= ПОТОКИ RTSP ============= -->
@@ -841,6 +858,57 @@
 
         <div style="text-align:right; margin-top:20px">
             <button class="btn secondary" onclick="closeOnvifModal()">Закрыть</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============= МАСТЕР АРХИВА ============= -->
+<div id="archive-wizard-modal" style="display:none; position:fixed; inset:0;
+            background:rgba(0,0,0,.65); z-index:125; align-items:center; justify-content:center;">
+    <div style="background:#1e2126; border:1px solid #2a2f37; border-radius:10px;
+                width:min(760px, calc(100vw - 32px)); max-height:90vh; overflow:auto;
+                padding:22px 26px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px">
+            <h3 style="margin:0">Мастер подключения архива</h3>
+            <button class="btn secondary" onclick="closeArchiveWizard()">✕</button>
+        </div>
+        <p class="muted" style="margin:8px 0 16px">
+            Выберите внешний носитель и глубину хранения. Система подскажет,
+            сколько места потребуется и хватит ли его.
+        </p>
+
+        <div style="background:#14161a; border:1px solid #2a2f37; border-radius:8px;
+                    padding:14px; margin-bottom:14px">
+            <b>1. Место хранения</b>
+            <div class="form-row" style="margin-top:10px">
+                <label>Найденные носители</label>
+                <select id="aw-mount" onchange="awPickMount()" style="flex:1">
+                    <option value="">— выбрать вручную —</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label>Путь</label>
+                <input type="text" id="aw-path" placeholder="/mnt/vhs-archive" style="flex:1">
+            </div>
+            <button class="btn secondary" onclick="awCheckPath()">Проверить путь</button>
+            <span class="muted" id="aw-path-status" style="margin-left:10px; font-size:0.9em"></span>
+        </div>
+
+        <div style="background:#14161a; border:1px solid #2a2f37; border-radius:8px;
+                    padding:14px; margin-bottom:14px">
+            <b>2. Глубина архива</b>
+            <div class="form-row" style="margin-top:10px">
+                <label>Хранить, дней</label>
+                <input type="number" id="aw-days" min="1" max="3650" value="30"
+                       onchange="awRefreshEstimate()" oninput="awRefreshEstimate()"
+                       style="width:150px">
+            </div>
+            <div id="aw-estimate" style="font-size:0.9em"></div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px">
+            <button class="btn secondary" onclick="closeArchiveWizard()">Отмена</button>
+            <button class="btn" id="aw-save" onclick="awSave()">Сохранить и включить</button>
         </div>
     </div>
 </div>
@@ -1587,21 +1655,17 @@ function bindPtzButtons() {
 // =====================================================================
 // АРХИВ
 // =====================================================================
+const _archiveWizard = { mounts: [], estimate: null };
+
+function _fmtGb(v) {
+    return (Math.round(Number(v || 0) * 10) / 10).toLocaleString('ru-RU');
+}
+
 async function loadArchive() {
     const c = await api('GET', '/api/archive/config');
     const storage = c.storage || {};
     window.archiveStorageAvailable = !!storage.available;
-    const statusEl = document.getElementById('arch-storage-status');
-    const reasonEl = document.getElementById('arch-storage-reason');
-    if (storage.available) {
-        statusEl.textContent = `подключён · свободно ${storage.free_gb} ГБ`;
-        statusEl.style.color = '#5fd38a';
-        reasonEl.textContent = storage.path || '';
-    } else {
-        statusEl.textContent = 'не подключён';
-        statusEl.style.color = '#f0a35e';
-        reasonEl.textContent = storage.reason || 'Настройте путь к внешнему носителю.';
-    }
+
     document.getElementById('arch-enabled').checked = !!c.enabled;
     document.getElementById('arch-path').value = c.path || '';
     document.getElementById('arch-segment').value = c.segment_minutes || 5;
@@ -1609,6 +1673,162 @@ async function loadArchive() {
     document.getElementById('arch-age').value = c.max_age_days || 30;
     document.getElementById('arch-codec').value = c.codec || 'mp4v';
     document.getElementById('arch-ext').value = c.extension || '.mp4';
+    _archiveWizard.mounts = c.mounts || [];
+
+    const statusEl = document.getElementById('arch-wizard-status');
+    const reasonEl = document.getElementById('arch-wizard-reason');
+    const depthEl = document.getElementById('arch-wizard-depth');
+    const estimateEl = document.getElementById('arch-wizard-estimate');
+
+    if (storage.available) {
+        statusEl.textContent = `подключён · свободно ${_fmtGb(storage.free_gb)} ГБ`;
+        statusEl.style.color = '#5fd38a';
+        reasonEl.textContent = storage.path || '';
+    } else {
+        statusEl.textContent = 'не настроен';
+        statusEl.style.color = '#f0a35e';
+        reasonEl.textContent = storage.reason || 'Нажмите «Настроить архив», чтобы выбрать носитель.';
+    }
+    depthEl.textContent = (c.max_age_days || 30) + ' дн.';
+
+    estimateEl.textContent = '';
+    if (c.path) {
+        try {
+            const e = await api('POST', '/api/archive/estimate', {
+                path: c.path, days: c.max_age_days || 30,
+            });
+            if (e.cameras_count > 0) {
+                estimateEl.textContent =
+                    `Камер: ${e.cameras_count} · требуется ~${_fmtGb(e.required_gb)} ГБ` +
+                    (e.path_exists ? ` · свободно ${_fmtGb(e.free_gb)} ГБ` : '');
+            } else {
+                estimateEl.textContent = 'Камеры не добавлены — оценка объёма появится после настройки камер.';
+            }
+        } catch (e) {}
+    }
+}
+
+function _renderArchiveEstimate(e) {
+    _archiveWizard.estimate = e;
+    const el = document.getElementById('aw-estimate');
+    if (!e || !e.cameras_count) {
+        el.innerHTML = '<span class="muted">Камеры не добавлены — оценка появится после настройки камер.</span>';
+        return;
+    }
+    const enough = e.path_exists ? (e.fits ? 'достаточно' : 'недостаточно') : 'путь не найден';
+    const color = e.path_exists && e.fits ? '#5fd38a' : '#f0a35e';
+    el.innerHTML =
+        `<b>Камер: ${e.cameras_count}</b> · суммарно ~${e.total_mbps} Мбит/с<br>` +
+        `Для ${e.days} дней нужно примерно <b>${_fmtGb(e.required_gb)} ГБ</b>` +
+        (e.path_exists ? ` · свободно ${_fmtGb(e.free_gb)} ГБ` : '') +
+        `<br><span style="color:${color}">${enough}</span>`;
+}
+
+async function openArchiveWizard() {
+    try {
+        const c = await api('GET', '/api/archive/config');
+        _archiveWizard.mounts = c.mounts || [];
+        const sel = document.getElementById('aw-mount');
+        sel.innerHTML = '<option value="">— выбрать вручную —</option>';
+        _archiveWizard.mounts.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m.path;
+            opt.textContent = `${m.path} — свободно ${_fmtGb(m.free_gb)} ГБ` +
+                (m.writable ? '' : ' (нет записи)');
+            sel.appendChild(opt);
+        });
+        document.getElementById('aw-path').value = c.path || '';
+        document.getElementById('aw-days').value = c.max_age_days || 30;
+        document.getElementById('aw-path-status').textContent = '';
+        document.getElementById('aw-estimate').innerHTML = '';
+        document.getElementById('archive-wizard-modal').style.display = 'flex';
+        await awRefreshEstimate();
+    } catch (e) {
+        showToast('Не удалось открыть мастер архива: ' + e.message, true);
+    }
+}
+
+function closeArchiveWizard() {
+    document.getElementById('archive-wizard-modal').style.display = 'none';
+}
+
+function awPickMount() {
+    const v = document.getElementById('aw-mount').value;
+    if (v) document.getElementById('aw-path').value = v;
+    awRefreshEstimate();
+}
+
+async function awCheckPath() {
+    const path = document.getElementById('aw-path').value.trim();
+    const status = document.getElementById('aw-path-status');
+    if (!path) {
+        status.textContent = 'укажите путь';
+        return;
+    }
+    try {
+        const e = await api('POST', '/api/archive/estimate', {
+            path, days: parseInt(document.getElementById('aw-days').value) || 30,
+        });
+        status.textContent = e.path_exists
+            ? `путь доступен · свободно ${_fmtGb(e.free_gb)} ГБ`
+            : 'путь не найден';
+        status.style.color = e.path_exists ? '#5fd38a' : '#f0a35e';
+        _renderArchiveEstimate(e);
+    } catch (e) {
+        status.textContent = 'ошибка: ' + e.message;
+    }
+}
+
+async function awRefreshEstimate() {
+    const path = document.getElementById('aw-path').value.trim();
+    const days = parseInt(document.getElementById('aw-days').value) || 30;
+    try {
+        const e = await api('POST', '/api/archive/estimate', { path, days });
+        _renderArchiveEstimate(e);
+    } catch (e) {}
+}
+
+async function awSave() {
+    const path = document.getElementById('aw-path').value.trim();
+    const days = parseInt(document.getElementById('aw-days').value) || 30;
+    if (!path) {
+        showToast('Укажите путь к внешнему носителю', true);
+        return;
+    }
+    const btn = document.getElementById('aw-save');
+    btn.disabled = true;
+    try {
+        const e = await api('POST', '/api/archive/estimate', { path, days });
+        if (!e.path_exists) {
+            showToast('Путь не найден. Подключите носитель и проверьте путь.', true);
+            return;
+        }
+        if (!e.fits && !confirm(
+            `На носителе свободно ${_fmtGb(e.free_gb)} ГБ, а для ${days} дней ` +
+            `нужно ~${_fmtGb(e.required_gb)} ГБ. Продолжить?`
+        )) return;
+
+        const r = await api('POST', '/api/archive/config', {
+            enabled: true,
+            path,
+            segment_minutes: parseInt(document.getElementById('arch-segment').value) || 5,
+            max_size_gb: Math.max(1, e.recommended_gb || 1),
+            max_age_days: days,
+            codec: document.getElementById('arch-codec').value || 'mp4v',
+            extension: document.getElementById('arch-ext').value.trim() || '.mp4',
+        });
+        if (!r.storage || !r.storage.available) {
+            showToast('Архив не включён: ' + ((r.storage || {}).reason || 'проверьте путь'), true);
+            return;
+        }
+        closeArchiveWizard();
+        await loadArchive();
+        showToast('Архив подключён и включён');
+    } catch (e) {
+        showToast('Не удалось сохранить архив: ' + e.message, true);
+    } finally {
+        btn.disabled = false;
+    }
 }
 
 async function saveArchive() {

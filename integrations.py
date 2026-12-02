@@ -20,6 +20,16 @@ PARTNERS = [
 ]
 
 
+def _local_request() -> bool:
+    """Запрос пришёл с самой машины Streamer (localhost или её LAN-IP)."""
+    addr = (request.remote_addr or "").split("%", 1)[0]
+    host = (request.host or "").split(":")[0]
+    if addr in ("127.0.0.1", "::1"):
+        return True
+    # Security может обращаться к Streamer по LAN-IP этой же машины.
+    return bool(addr and host and addr == host)
+
+
 @integration_bp.get("/api/integration/info")
 def info():
     return jsonify({
@@ -64,6 +74,9 @@ def stream_urls():
     # MediaMTX синхронизировать пароль потока.
     token = auth_mod.create_mtx_token("admin")
     auth = f"admin:{quote(token)}@"
+    local = _local_request()
+    url_host = "127.0.0.1" if local else host
+    url_auth = "" if local else auth
     camera_names = {c.get("id"): c.get("name") for c in cfg.get("cameras", [])}
     result = []
     for stream in cfg.get("streams", []):
@@ -76,10 +89,11 @@ def stream_urls():
             "camera_id": stream.get("camera_id"),
             "camera_name": camera_names.get(stream.get("camera_id"), stream.get("camera_id")),
             "path": path,
-            "requires_auth": True,
-            "webrtc_url": f"http://{auth}{host}:8889{path}/",
+            "requires_auth": not local,
+            "local": local,
+            "webrtc_url": f"http://{url_auth}{url_host}:8889{path}/",
         })
-    return jsonify({"streams": result, "host": host})
+    return jsonify({"streams": result, "host": host, "local": local})
 
 
 @integration_bp.get("/api/integration/cameras")
@@ -90,6 +104,9 @@ def camera_streams():
     host = (request.host or "127.0.0.1").split(":")[0]
     token = auth_mod.create_mtx_token("admin")
     auth = f"admin:{quote(token)}@"
+    local = _local_request()
+    url_host = "127.0.0.1" if local else host
+    url_auth = "" if local else auth
     result = []
     for cam in cfg.get("cameras", []):
         if cam.get("enabled") is False:
@@ -104,10 +121,11 @@ def camera_streams():
             "type": cam.get("type") or "ip",
             "source": cam.get("source") or "",
             "path": path,
-            "webrtc_url": f"http://{auth}{host}:8889/{path}/",
-            "requires_auth": True,
+            "requires_auth": not local,
+            "local": local,
+            "webrtc_url": f"http://{url_auth}{url_host}:8889/{path}/",
         })
-    return jsonify({"cameras": result, "host": host})
+    return jsonify({"cameras": result, "host": host, "local": local})
 
 
 @integration_bp.get("/system")

@@ -54,7 +54,6 @@
             <select id="cameraFilter" aria-label="Фильтр камер">
                 <option value="all">Все камеры</option>
                 <option value="online">Только онлайн</option>
-                <option value="offline">Только оффлайн</option>
             </select>
             <button type="button" class="mosaic-btn" id="mosaicRefresh">Обновить</button>
             {% if user and user.role == 'admin' %}
@@ -70,16 +69,15 @@
         {% if sysinfo.mediamtx_ready %}<span>● RTSP :{{ sysinfo.mediamtx_port }}</span>{% endif %}
         <div class="mosaic-legend">
             <span><i style="background:#6fe0a0"></i>онлайн</span>
-            <span><i style="background:#ff9a9a"></i>нет сигнала</span>
             <span><i style="background:#d3a85a"></i>архив</span>
         </div>
     </div>
 
     <div id="cameraGrid" class="cam-grid">
-        {% for cam in cameras %}
+        {% for cam in cameras if cam.get_status().connected %}
         {% set st = cam.get_status() %}
         {% set rec = rec_statuses.get(cam.id) %}
-        <article class="cam-card{% if not st.connected %} is-offline{% endif %}" data-camera-id="{{ cam.id }}" data-online="{{ '1' if st.connected else '0' }}" data-name="{{ cam.name|lower }}">
+        <article class="cam-card" data-camera-id="{{ cam.id }}" data-online="1" data-name="{{ cam.name|lower }}">
             <div class="cam-preview"
                  data-camera-id="{{ cam.id }}"
                  onclick='openFullscreen({{ cam.id|tojson }}, {{ cam.name|tojson }})'
@@ -148,7 +146,7 @@
         {% endfor %}
     </div>
     <div class="mosaic-empty" id="cameraEmpty" hidden>
-        Камеры не найдены. Добавьте камеру в настройках.
+        Нет подключённых камер. Проверьте камеры в настройках.
     </div>
 </div>
 

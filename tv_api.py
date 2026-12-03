@@ -164,7 +164,8 @@ def _selected_ids(device: dict) -> list[str]:
 
 
 def _profile_payload(device: dict) -> dict:
-    floor = int(device.get("floor") or 1)
+    floor_value = device.get("floor")
+    floor = int(floor_value if floor_value is not None else 1)
     selected = _selected_ids(device)
     cameras = []
     for camera in _allowed_cameras(floor):
@@ -303,7 +304,7 @@ def tv_create_invite():
 def tv_create_invite_api():
     data = request.get_json(silent=True) or {}
     try:
-        floor = max(0, min(100, int(data.get("floor") or 1)))
+        floor = max(0, min(100, int(data.get("floor", 1))))
     except (TypeError, ValueError):
         floor = 1
     apartment = str(data.get("apartment") or "").strip()

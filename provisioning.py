@@ -15,7 +15,8 @@ import time
 from pathlib import Path
 
 from flask import (
-    Blueprint, current_app, jsonify, redirect, render_template, request, url_for,
+    Blueprint, current_app, jsonify, redirect, render_template, request, send_file,
+    url_for,
 )
 
 import auth as auth_mod
@@ -24,6 +25,7 @@ from helper import app_dir
 provisioning_bp = Blueprint("provisioning", __name__)
 DB_PATH = Path(app_dir()) / "provisioning.db"
 KEY_PATH = Path(app_dir()) / "vhs_fleet_ed25519"
+BUNDLE_PATH = Path(app_dir()) / "provisioning_bundle.tar.gz"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS provision_invites (
@@ -265,8 +267,40 @@ def provisioning_status():
             result["install_token"] = install_token
             result["ssh_public_key"] = fleet_public_key()
             result["server_url"] = request.host_url.rstrip("/")
-            result["install_script"] = f"{request.host_url.rstrip('/')}/api/provision/install.sh"
+            result["bundle_url"] = (
+                f"{request.host_url.rstrip('/')}/api/provision/bundle"
+                f"?request_id={request_id}&install_token={install_token}"
+            )
+            if BUNDLE_PATH.exists():
+                result["bundle_sha256"] = hashlib.sha256(
+                    BUNDLE_PATH.read_bytes()
+                ).hexdigest()
+            else:
+                result["bundle_url"] = ""
         return jsonify(result)
+
+
+@provisioning_bp.get("/api/provision/bundle")
+def provisioning_bundle():
+    if not BUNDLE_PATH.exists():
+        return jsonify({"error": "install bundle not published"}), 404
+    request_id = request.args.get("request_id", type=int)
+    install_token = (request.args.get("install_token") or "").strip()
+    if not request_id or not install_token:
+        return jsonify({"error": "request_id and install_token required"}), 400
+    with _db() as db:
+        row = db.execute(
+            "SELECT * FROM provision_requests WHERE id=? AND install_hash=?",
+            (request_id, _hash(install_token)),
+        ).fetchone()
+        if not row or row["status"] not in ("approved", "installed"):
+            return jsonify({"error": "not authorized"}), 403
+    return send_file(
+        BUNDLE_PATH,
+        as_attachment=True,
+        download_name="vhs-streamer-jetson-bundle.tar.gz",
+        mimetype="application/gzip",
+    )
 
 
 @provisioning_bp.post("/api/provision/installed")

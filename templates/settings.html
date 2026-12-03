@@ -2,6 +2,8 @@
 {% block title %}Настройки — VHS-Streamer{% endblock %}
 {% block content %}
 
+<script>window.VHS_ANALOG_SUPPORT = {{ analog_support|tojson }};</script>
+
 <h2 style="margin-top:0">Настройки системы</h2>
 
 <!-- ============= ONVIF ============= -->
@@ -61,6 +63,7 @@
         <button class="btn" onclick="openCameraModal()">+ Добавить камеру</button>
     </h3>
 
+    {% if analog_support %}
     <div class="form-row" style="margin-bottom:10px">
         <button class="btn" onclick="discoverLocalDevices()" id="btn-discover-local">
             🔍 Найти локальные устройства
@@ -101,6 +104,7 @@
             <tbody></tbody>
         </table>
     </div>
+    {% endif %}
     </h3>
     <table id="cameras-table">
         <thead>
@@ -437,7 +441,7 @@
             <div class="form-row"><label>Тип</label>
                 <select id="m-type">
                     <option value="ip">IP (RTSP/HTTP)</option>
-                    <option value="analog">Аналоговая (USB/карта)</option>
+                    {% if analog_support %}<option value="analog">Аналоговая (USB/карта)</option>{% endif %}
                 </select></div>
 
             <div id="m-ip-autofill" class="autofill-box" style="display:none">
@@ -481,7 +485,7 @@
                 <input type="text" id="m-source"
                        placeholder="rtsp://... или имя dshow"></div>
 
-            <div class="form-row"><label>Индекс захвата</label>
+            <div class="form-row" id="row-capture-index" {% if not analog_support %}style="display:none"{% endif %}><label>Индекс захвата</label>
                 <input type="number" id="m-capture-index" placeholder="0" min="0">
                 <span class="muted">для аналоговой камеры</span></div>
 

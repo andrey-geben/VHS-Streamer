@@ -445,6 +445,11 @@ loopback_urls: dict[str, str] = {}  # cam_id -> rtsp URL
 if mediamtx:
     # 1) Создаём raw-пути для ВСЕХ камер
     for cam_cfg in cameras_cfg:
+        if (
+            str(cam_cfg.get("type") or "").lower() == "analog"
+            and os.environ.get("VHS_ANALOG_SUPPORT", "1") in ("0", "false", "False", "no", "off")
+        ):
+            continue
         cam_id = cam_cfg.get("id")
         raw_name = raw_path_name(cam_id)
         fake_cam = SimpleNamespace(
@@ -531,6 +536,15 @@ except Exception as e:
 
 for cam_cfg in cameras_cfg:
     try:
+        if (
+            str(cam_cfg.get("type") or "").lower() == "analog"
+            and os.environ.get("VHS_ANALOG_SUPPORT", "1") in ("0", "false", "False", "no", "off")
+        ):
+            logger.warning(
+                "[%s] Аналоговая камера пропущена: VHS_ANALOG_SUPPORT=0",
+                cam_cfg.get("id"),
+            )
+            continue
         cfg = dict(cam_cfg)
         if cam_cfg["id"] in loopback_urls:
             cfg["preview_source"] = loopback_urls[cam_cfg["id"]]

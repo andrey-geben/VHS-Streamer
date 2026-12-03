@@ -40,6 +40,10 @@ from recorder import Recorder
 from event_recorder import EventRecorder
 import camera_templates as ct
 
+ANALOG_SUPPORT = os.environ.get("VHS_ANALOG_SUPPORT", "1") not in (
+    "0", "false", "False", "no", "off",
+)
+
 logger = logging.getLogger(__name__)
 
 IS_WINDOWS = platform.system() == "Windows"
@@ -345,6 +349,8 @@ def _validate_camera(payload: dict) -> tuple[bool, str]:
             return False, f"Поле '{field}' обязательно"
     if payload["type"] not in ("ip", "analog"):
         return False, "type должен быть 'ip' или 'analog'"
+    if payload["type"] == "analog" and not ANALOG_SUPPORT:
+        return False, "Аналоговый захват отключён в этой сборке (VHS_ANALOG_SUPPORT=0)"
     if not re.fullmatch(r"[A-Za-z0-9_\-]+", str(payload["id"])):
         return False, "id может содержать только буквы, цифры, '_' и '-'"
 
@@ -440,6 +446,8 @@ def _build_camera_cfg_from_payload(payload: dict, cam_id: str) -> tuple[dict, st
     Возвращает (cfg, error_message). При ошибке cfg пустой.
     """
     ctype = payload["type"]
+    if ctype == "analog" and not ANALOG_SUPPORT:
+        return {}, "Аналоговый захват отключён в этой сборке (VHS_ANALOG_SUPPORT=0)"
     raw_source = payload["source"]
 
     if ctype == "analog":
@@ -572,7 +580,7 @@ def _build_camera_cfg_from_payload(payload: dict, cam_id: str) -> tuple[dict, st
 @settings_bp.route("/settings")
 @login_required
 def settings_page():
-    return render_template("settings.html", user=g.user)
+    return render_template("settings.html", user=g.user, analog_support=ANALOG_SUPPORT)
 
 
 # ======================================================================
@@ -964,6 +972,8 @@ def api_list_local_devices():
     Импорт device_discovery — внутри функции, чтобы ошибка импорта
     (например, отсутствует FFmpeg) не валила весь settings_bp.
     """
+    if not ANALOG_SUPPORT:
+        return jsonify({"devices": [], "disabled": True, "reason": "analog support disabled"})
     try:
         from device_discovery import discover_local_devices
         devices = discover_local_devices()
@@ -985,6 +995,8 @@ def api_probe_analog_signals():
     Проверяет наличие сигнала на всех аналоговых входах /dev/video*.
     Работает только на Linux; на других платформах возвращает пустой список.
     """
+    if not ANALOG_SUPPORT:
+        return jsonify({"devices": [], "disabled": True, "reason": "analog support disabled"})
     try:
         from device_discovery import probe_analog_signals
         devices = probe_analog_signals()

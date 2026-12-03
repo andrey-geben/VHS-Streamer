@@ -152,6 +152,7 @@ from onvif_server import onvif_bp
 from streams_api import streams_bp, _sync_mediamtx_auth
 from diagnostics import diagnostics_bp
 from integrations import integration_bp
+from tv_api import tv_bp
 from mediamtx_manager import MediaMTXManager
 import mediamtx_manager as _mtx_helpers
 from preview import get_loopback_url, raw_path_name
@@ -686,6 +687,7 @@ app.register_blueprint(onvif_bp)
 app.register_blueprint(streams_bp)
 app.register_blueprint(diagnostics_bp)
 app.register_blueprint(integration_bp)
+app.register_blueprint(tv_bp)
 
 
 # ======================================================================

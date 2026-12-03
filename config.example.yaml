@@ -93,6 +93,9 @@ archive:
 #     # Клип события: сколько секунд сохранить до/после активности.
 #     event_pre_seconds: 2
 #     event_post_seconds: 2
+#     # Для Android TV: этаж и признак уличной камеры.
+#     floor: 1
+#     location: indoor   # indoor или outdoor
 #     # Запись из raw-потока идёт копированием (без перекодирования).
 cameras: []
 

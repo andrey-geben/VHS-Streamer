@@ -503,6 +503,15 @@
             <div class="form-row"><label>Высота показа</label>
                 <input type="number" id="m-height" value="360"></div>
 
+            <div class="form-row"><label>Этаж для Android TV</label>
+                <input type="number" id="m-floor" value="0" min="0" max="100">
+                <span class="muted">0 — не назначен</span></div>
+            <div class="form-row checkbox-row">
+                <label>Уличная камера</label>
+                <input type="checkbox" id="m-outdoor">
+                <span class="muted">попадает во все профили этажей</span>
+            </div>
+
             <!-- Аудио -->
             <div class="form-row checkbox-row" id="row-audio-enable"
                  style="display:none;
@@ -1339,6 +1348,8 @@ function openCameraModal(cameraId) {
         document.getElementById('m-fps').value = c.fps;
         document.getElementById('m-width').value = c.width;
         document.getElementById('m-height').value = c.height;
+        document.getElementById('m-floor').value = c.floor === undefined || c.floor === null ? 0 : c.floor;
+        document.getElementById('m-outdoor').checked = c.location === 'outdoor';
         document.getElementById('m-audio').checked = !!c.audio;
         document.getElementById('m-archive-path').value = c.archive_path || '';
         document.getElementById('probe-audio-status').textContent =
@@ -1377,6 +1388,8 @@ function openCameraModal(cameraId) {
         document.getElementById('m-fps').value = 10;
         document.getElementById('m-width').value = 640;
         document.getElementById('m-height').value = 360;
+        document.getElementById('m-floor').value = 0;
+        document.getElementById('m-outdoor').checked = false;
         document.getElementById('m-audio').checked = false;
         document.getElementById('m-archive-path').value = '';
         document.getElementById('probe-audio-status').textContent = '';
@@ -1470,6 +1483,8 @@ async function saveCamera() {
         fps: parseInt(document.getElementById('m-fps').value) || 10,
         width: parseInt(document.getElementById('m-width').value) || 640,
         height: parseInt(document.getElementById('m-height').value) || 360,
+        floor: parseInt(document.getElementById('m-floor').value) || 0,
+        location: document.getElementById('m-outdoor').checked ? 'outdoor' : 'indoor',
         record: (recordMode !== 'off'),
         record_mode: recordMode,
         archive_path: document.getElementById('m-archive-path').value.trim(),

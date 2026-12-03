@@ -1,0 +1,458 @@
+"""Android TV profiles, apartment invites and device API for VHS-Streamer."""
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+import sqlite3
+import string
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+
+from flask import (
+    Blueprint, Response, current_app, jsonify, redirect, render_template, request,
+    stream_with_context, url_for,
+)
+
+import auth as auth_mod
+from events_manager import EVENTS_DB_PATH
+from helper import app_dir
+
+tv_bp = Blueprint("tv", __name__)
+TV_DB_PATH = Path(app_dir()) / "tv.db"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS tv_invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    floor INTEGER NOT NULL DEFAULT 1,
+    apartment TEXT NOT NULL DEFAULT '',
+    max_devices INTEGER NOT NULL DEFAULT 1,
+    devices_used INTEGER NOT NULL DEFAULT 0,
+    revoked INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL,
+    expires_at REAL
+);
+CREATE TABLE IF NOT EXISTS tv_devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL DEFAULT '',
+    apartment TEXT NOT NULL DEFAULT '',
+    floor INTEGER NOT NULL DEFAULT 1,
+    invite_id INTEGER REFERENCES tv_invites(id) ON DELETE SET NULL,
+    selection_json TEXT NOT NULL DEFAULT '[]',
+    capability_json TEXT NOT NULL DEFAULT '{}',
+    created_at REAL NOT NULL,
+    last_seen REAL,
+    revoked INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+_MAX_CAMERAS = 16
+
+
+def _db():
+    conn = sqlite3.connect(str(TV_DB_PATH), timeout=5)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _init():
+    with _db() as db:
+        db.executescript(SCHEMA)
+
+
+_init()
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _new_code() -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    raw = "".join(secrets.choice(alphabet) for _ in range(6))
+    return f"{raw[:3]}-{raw[3:]}"
+
+
+def _cfg() -> dict:
+    return current_app.config.get("APP_CONFIG", {}) or {}
+
+
+def _camera_allowed(camera: dict, floor: int) -> bool:
+    if camera.get("enabled") is False:
+        return False
+    if str(camera.get("location") or "indoor").lower() == "outdoor":
+        return True
+    try:
+        return int(camera.get("floor") or 0) == int(floor)
+    except (TypeError, ValueError):
+        return False
+
+
+def _allowed_cameras(floor: int) -> list[dict]:
+    cfg = _cfg()
+    streams = {}
+    for stream in cfg.get("streams", []) or []:
+        if stream.get("enabled", True) and stream.get("camera_id"):
+            streams.setdefault(str(stream["camera_id"]), []).append(stream)
+    result = []
+    for camera in cfg.get("cameras", []) or []:
+        if not _camera_allowed(camera, floor):
+            continue
+        camera_id = str(camera.get("id") or "")
+        if not camera_id:
+            continue
+        stream = (streams.get(camera_id) or [None])[0]
+        result.append({
+            "id": camera_id,
+            "name": camera.get("name") or camera_id,
+            "floor": int(camera.get("floor") or 0),
+            "location": camera.get("location") or "indoor",
+            "has_stream": bool(stream),
+            "stream_id": stream.get("id") if stream else None,
+            "path": stream.get("path") if stream else None,
+        })
+    return result
+
+
+def _stream_urls(stream: dict | None) -> dict:
+    if not stream:
+        return {"webrtc_url": "", "hls_url": ""}
+    host = (request.host or "127.0.0.1").split(":")[0]
+    path = str(stream.get("path") or "").rstrip("/")
+    # WHEP/WebRTC for LAN/legacy clients; Caddy will replace host+port later.
+    token = auth_mod.create_mtx_token("admin")
+    auth = f"admin:{token}@"
+    return {
+        "webrtc_url": f"http://{auth}{host}:8889{path}/",
+        "hls_url": f"http://{host}:8888{path}/index.m3u8",
+        "hls_path": f"/media/hls{path}/index.m3u8",
+        "path": path,
+    }
+
+
+def _device_from_request():
+    token = ""
+    auth = request.headers.get("Authorization", "")
+    if auth.lower().startswith("bearer "):
+        token = auth[7:].strip()
+    token = token or request.headers.get("X-TV-Token", "").strip()
+    token = token or (request.args.get("token") or "").strip()
+    if not token:
+        return None
+    with _db() as db:
+        row = db.execute(
+            "SELECT * FROM tv_devices WHERE token_hash=? AND revoked=0",
+            (_hash_token(token),),
+        ).fetchone()
+        if not row:
+            return None
+        db.execute("UPDATE tv_devices SET last_seen=? WHERE id=?", (time.time(), row["id"]))
+        device = dict(row)
+    return device
+
+
+def _selected_ids(device: dict) -> list[str]:
+    try:
+        value = json.loads(device.get("selection_json") or "[]")
+    except ValueError:
+        return []
+    return [str(v) for v in value if str(v)]
+
+
+def _profile_payload(device: dict) -> dict:
+    floor = int(device.get("floor") or 1)
+    selected = _selected_ids(device)
+    cameras = []
+    for camera in _allowed_cameras(floor):
+        if not camera["has_stream"]:
+            continue
+        streams = _cfg().get("streams", []) or []
+        stream = next(
+            (s for s in streams if str(s.get("id")) == str(camera["stream_id"])),
+            None,
+        )
+        item = dict(camera)
+        item.update(_stream_urls(stream))
+        item["selected"] = camera["id"] in selected
+        cameras.append(item)
+    return {
+        "device_id": device["id"],
+        "name": device.get("name") or "",
+        "apartment": device.get("apartment") or "",
+        "floor": floor,
+        "selected": selected,
+        "max_streams": _MAX_CAMERAS,
+        "cameras": cameras,
+        "event_endpoint": "/api/tv/events",
+        "event_stream_endpoint": "/api/tv/events/stream",
+    }
+
+
+def _event_rows(since_ts: float, allowed_ids: set[str], limit: int = 100):
+    if not EVENTS_DB_PATH.exists():
+        return []
+    try:
+        conn = sqlite3.connect(str(EVENTS_DB_PATH), timeout=3)
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT camera_id, ts, topic, topic_short, severity, is_active "
+            "FROM events WHERE ts > ? ORDER BY ts ASC LIMIT ?",
+            (float(since_ts or 0), int(limit)),
+        ).fetchall()
+        conn.close()
+    except Exception:
+        return []
+    result = []
+    for row in rows:
+        camera_id = str(row["camera_id"] or "")
+        if allowed_ids and camera_id not in allowed_ids:
+            continue
+        result.append({
+            "camera_id": camera_id,
+            "ts": row["ts"],
+            "topic": row["topic"],
+            "title": row["topic_short"],
+            "severity": row["severity"],
+            "active": bool(row["is_active"]),
+        })
+    return result
+
+
+@tv_bp.get("/tv")
+@auth_mod.admin_required
+def tv_admin_page():
+    with _db() as db:
+        invites = [dict(r) for r in db.execute(
+            "SELECT * FROM tv_invites ORDER BY id DESC"
+        ).fetchall()]
+        devices = [dict(r) for r in db.execute(
+            "SELECT * FROM tv_devices ORDER BY id DESC"
+        ).fetchall()]
+    cameras = []
+    stream_counts = {}
+    for stream in _cfg().get("streams", []) or []:
+        if stream.get("enabled", True):
+            cam_id = str(stream.get("camera_id") or "")
+            stream_counts[cam_id] = stream_counts.get(cam_id, 0) + 1
+    for camera in _cfg().get("cameras", []) or []:
+        item = dict(camera)
+        item["streams_count"] = stream_counts.get(str(camera.get("id") or ""), 0)
+        cameras.append(item)
+    return render_template(
+        "tv_admin.html",
+        cameras=cameras,
+        invites=invites,
+        devices=devices,
+        now=time.time(),
+        message=request.args.get("message", ""),
+    )
+
+
+@tv_bp.post("/tv/invites")
+@auth_mod.admin_required
+def tv_create_invite():
+    floor = max(0, int(request.form.get("floor") or 1))
+    apartment = (request.form.get("apartment") or "").strip()
+    try:
+        max_devices = max(1, min(10, int(request.form.get("max_devices") or 1)))
+    except (TypeError, ValueError):
+        max_devices = 1
+    try:
+        days = max(1, min(365, int(request.form.get("days") or 30)))
+    except (TypeError, ValueError):
+        days = 30
+    code = (request.form.get("code") or "").strip().upper() or _new_code()
+    with _db() as db:
+        try:
+            db.execute(
+                "INSERT INTO tv_invites (code, floor, apartment, max_devices, created_at, expires_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (code, floor, apartment, max_devices, time.time(), time.time() + days * 86400),
+            )
+        except sqlite3.IntegrityError:
+            return redirect(url_for("tv.tv_admin_page", message=f"Код {code} уже существует."))
+    if request.is_json:
+        return jsonify({"ok": True, "code": code, "floor": floor, "apartment": apartment})
+    return redirect(url_for("tv.tv_admin_page", message=f"Код создан: {code}"))
+
+
+@tv_bp.post("/api/tv/invites")
+@auth_mod.admin_required
+def tv_create_invite_api():
+    data = request.get_json(silent=True) or {}
+    try:
+        floor = max(0, min(100, int(data.get("floor") or 1)))
+    except (TypeError, ValueError):
+        floor = 1
+    apartment = str(data.get("apartment") or "").strip()
+    try:
+        max_devices = max(1, min(10, int(data.get("max_devices") or 1)))
+    except (TypeError, ValueError):
+        max_devices = 1
+    try:
+        days = max(1, min(365, int(data.get("days") or 30)))
+    except (TypeError, ValueError):
+        days = 30
+    code = str(data.get("code") or "").strip().upper() or _new_code()
+    with _db() as db:
+        try:
+            db.execute(
+                "INSERT INTO tv_invites (code, floor, apartment, max_devices, created_at, expires_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (code, floor, apartment, max_devices, time.time(), time.time() + days * 86400),
+            )
+        except sqlite3.IntegrityError:
+            return jsonify({"error": "code already exists"}), 409
+    return jsonify({"ok": True, "code": code, "floor": floor, "apartment": apartment})
+
+
+@tv_bp.post("/tv/invites/<int:invite_id>/revoke")
+@auth_mod.admin_required
+def tv_revoke_invite(invite_id: int):
+    with _db() as db:
+        db.execute("UPDATE tv_invites SET revoked=1 WHERE id=?", (invite_id,))
+    return jsonify({"ok": True})
+@tv_bp.post("/tv/devices/<int:device_id>/revoke")
+@auth_mod.admin_required
+def tv_revoke_device(device_id: int):
+    with _db() as db:
+        db.execute("UPDATE tv_devices SET revoked=1 WHERE id=?", (device_id,))
+    return jsonify({"ok": True})
+
+
+@tv_bp.post("/api/tv/pair")
+def tv_pair():
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("code") or "").strip().upper()
+    device_name = str(data.get("device_name") or "Android TV").strip()[:120]
+    if not code:
+        return jsonify({"error": "code required"}), 400
+    with _db() as db:
+        invite = db.execute(
+            "SELECT * FROM tv_invites WHERE code=? AND revoked=0", (code,)
+        ).fetchone()
+        if not invite:
+            return jsonify({"error": "invalid code"}), 404
+        if invite["expires_at"] and invite["expires_at"] < time.time():
+            return jsonify({"error": "code expired"}), 410
+        if invite["devices_used"] >= invite["max_devices"]:
+            return jsonify({"error": "code already used"}), 409
+        token = secrets.token_urlsafe(32)
+        db.execute(
+            "INSERT INTO tv_devices (token_hash, name, apartment, floor, invite_id, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (_hash_token(token), device_name, invite["apartment"] or "",
+             int(invite["floor"]), invite["id"], time.time()),
+        )
+        db.execute(
+            "UPDATE tv_invites SET devices_used=devices_used+1 WHERE id=?",
+            (invite["id"],),
+        )
+        device_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        device = db.execute("SELECT * FROM tv_devices WHERE id=?", (device_id,)).fetchone()
+    return jsonify({
+        "ok": True,
+        "token": token,
+        "device": {
+            "id": device["id"],
+            "name": device["name"],
+            "floor": device["floor"],
+            "apartment": device["apartment"],
+        },
+    })
+
+
+@tv_bp.get("/api/tv/profile")
+def tv_profile():
+    device = _device_from_request()
+    if not device:
+        return jsonify({"error": "unauthorized"}), 401
+    return jsonify(_profile_payload(device))
+
+
+@tv_bp.get("/api/tv/catalog")
+def tv_catalog():
+    device = _device_from_request()
+    if not device:
+        return jsonify({"error": "unauthorized"}), 401
+    return jsonify(_profile_payload(device))
+
+
+@tv_bp.post("/api/tv/selection")
+def tv_selection():
+    device = _device_from_request()
+    if not device:
+        return jsonify({"error": "unauthorized"}), 401
+    data = request.get_json(silent=True) or {}
+    allowed = {c["id"] for c in _allowed_cameras(int(device["floor"])) if c["has_stream"]}
+    raw = data.get("camera_ids") or []
+    selected = [str(v) for v in raw if str(v) in allowed]
+    selected = list(dict.fromkeys(selected))[:_MAX_CAMERAS]
+    with _db() as db:
+        db.execute(
+            "UPDATE tv_devices SET selection_json=? WHERE id=?",
+            (json.dumps(selected), device["id"]),
+        )
+    return jsonify({"ok": True, "selected": selected})
+
+
+@tv_bp.get("/api/tv/events")
+def tv_events():
+    device = _device_from_request()
+    if not device:
+        return jsonify({"error": "unauthorized"}), 401
+    allowed = {c["id"] for c in _allowed_cameras(int(device["floor"]))}
+    since = request.args.get("since_ts", 0, type=float) or 0
+    return jsonify({"events": _event_rows(since, allowed)})
+
+
+@tv_bp.get("/api/tv/events/stream")
+def tv_events_stream():
+    device = _device_from_request()
+    if not device:
+        return jsonify({"error": "unauthorized"}), 401
+    allowed = {c["id"] for c in _allowed_cameras(int(device["floor"]))}
+    since = request.args.get("since_ts", 0, type=float) or 0
+
+    @stream_with_context
+    def generate():
+        last = since
+        while True:
+            rows = _event_rows(last, allowed)
+            for event in rows:
+                last = max(last, float(event["ts"]))
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+            yield ": keepalive\n\n"
+            time.sleep(2)
+
+    return Response(generate(), mimetype="text/event-stream", headers={
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+    })
+
+
+@tv_bp.get("/api/tv/media-auth")
+def tv_media_auth():
+    """Caddy forward_auth hook: allow only cameras belonging to this device."""
+    device = _device_from_request()
+    if not device:
+        return "", 401
+    original = (
+        request.headers.get("X-Original-URI")
+        or request.headers.get("X-Forwarded-Uri")
+        or request.args.get("path", "")
+    )
+    path = urlparse(original).path if original else ""
+    if path.startswith("/media/hls"):
+        path = path[len("/media/hls"):]
+    allowed_paths = {
+        str(c.get("path") or "").rstrip("/")
+        for c in _allowed_cameras(int(device["floor"]))
+        if c.get("path")
+    }
+    if any(path.startswith(p + "/") or path == p for p in allowed_paths):
+        return "", 200
+    return "", 403

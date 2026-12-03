@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Android TV — VHS-Streamer{% endblock %}
+{% block content %}
+<style>
+.tv-page{max-width:1280px;margin:0 auto;padding:20px 22px 40px}
+.tv-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.tv-head h1{margin:2px 0 0;font-size:26px}
+.tv-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}
+@media(max-width:900px){.tv-grid{grid-template-columns:1fr}}
+.tv-card{border:1px solid #2a4152;border-radius:8px;background:#0d1b25;padding:14px}
+.tv-card h2{margin:0 0 8px;font-size:16px}
+.tv-card p{margin:6px 0;color:#9fb4c0;font-size:12px;line-height:1.55}
+.tv-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.tv-form label{display:grid;gap:3px;font-size:10px;color:#8fa8b5}
+.tv-form input,.tv-form select{background:#0a1620;border:1px solid #2a4152;color:#dcecf1;border-radius:4px;padding:7px 8px;font-size:12px}
+.tv-form .full{grid-column:1/-1}
+.tv-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
+.tv-table th{text-align:left;color:#8fa8b5;font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.05em;padding:6px;border-bottom:1px solid #2a4152}
+.tv-table td{padding:7px 6px;border-bottom:1px solid #1c2b37;vertical-align:top}
+.tv-code{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#8fe0aa;letter-spacing:.08em}
+.tv-muted{color:#708895;font-size:10px}
+.tv-badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:9px;background:#173442;color:#8fe0aa}
+.tv-badge.off{background:#3a2226;color:#ff9aa2}
+.tv-message{padding:9px 11px;border:1px solid #2f5a47;background:#10251d;color:#8fe0aa;border-radius:6px;margin-bottom:12px;font-size:12px}
+</style>
+<div class="tv-page">
+  <div class="tv-head">
+    <div><div class="kicker">Android TV</div><h1>Телевизоры и коды доступа</h1>
+      <p class="tv-muted">Профиль этажа: все уличные камеры + камеры этого этажа. Телевизор получает только разрешённые камеры.</p>
+    </div>
+    <a class="ghost" href="{{ url_for('settings.settings_page') }}">Настройки камер</a>
+  </div>
+  {% if message %}<div class="tv-message">{{ message }}</div>{% endif %}
+
+  <div class="tv-grid">
+    <section class="tv-card">
+      <h2>Камеры и этажи</h2>
+      <p>Задайте этаж и признак «уличная» в настройках камеры. Уличные камеры попадают во все профили этажей.</p>
+      <table class="tv-table">
+        <thead><tr><th>Камера</th><th>Этаж</th><th>Тип</th><th>Поток</th></tr></thead>
+        <tbody>
+        {% for c in cameras %}
+          <tr>
+            <td><b>{{ c.name or c.id }}</b><div class="tv-muted">{{ c.id }}</div></td>
+            <td>{{ c.floor if c.floor is not none else '—' }}</td>
+            <td>{{ 'улица' if c.location == 'outdoor' else 'помещение' }}</td>
+            <td>{% if c.streams_count %}<span class="tv-badge">есть</span>{% else %}<span class="tv-badge off">нет</span>{% endif %}</td>
+          </tr>
+        {% else %}<tr><td colspan="4" class="tv-muted">Камер нет.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="tv-card">
+      <h2>Новый код квартиры</h2>
+      <p>Один код — одна квартира. Телевизор вводит его один раз и получает токен.</p>
+      <form class="tv-form" method="post" action="{{ url_for('tv.tv_create_invite') }}">
+        <label>Этаж<input name="floor" type="number" min="0" max="100" value="1" required></label>
+        <label>Квартира<input name="apartment" placeholder="например, 12" required></label>
+        <label>Устройств по коду<input name="max_devices" type="number" min="1" max="10" value="1"></label>
+        <label>Срок, дней<input name="days" type="number" min="1" max="365" value="30"></label>
+        <label class="full">Свой код (необязательно)<input name="code" placeholder="оставьте пустым для генерации"></label>
+        <button class="primary" type="submit" style="justify-self:start">Создать код</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="tv-card" style="margin-top:14px">
+    <h2>Коды доступа</h2>
+    <table class="tv-table">
+      <thead><tr><th>Код</th><th>Этаж</th><th>Квартира</th><th>Использовано</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {% for i in invites %}
+        <tr>
+          <td class="tv-code">{{ i.code }}</td>
+          <td>{{ i.floor }}</td>
+          <td>{{ i.apartment }}</td>
+          <td>{{ i.devices_used }} / {{ i.max_devices }}</td>
+          <td>{% if i.revoked %}<span class="tv-badge off">отозван</span>{% elif i.expires_at and i.expires_at < now %}<span class="tv-badge off">истёк</span>{% else %}<span class="tv-badge">активен</span>{% endif %}</td>
+          <td>{% if not i.revoked %}<button class="ghost" type="button" data-revoke-invite="{{ i.id }}">Отозвать</button>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="tv-muted">Кодов пока нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="tv-card" style="margin-top:14px">
+    <h2>Подключённые телевизоры</h2>
+    <table class="tv-table">
+      <thead><tr><th>Устройство</th><th>Квартира</th><th>Этаж</th><th>Последняя связь</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {% for d in devices %}
+        <tr>
+          <td>{{ d.name }}<div class="tv-muted">id {{ d.id }}</div></td>
+          <td>{{ d.apartment }}</td>
+          <td>{{ d.floor }}</td>
+          <td>{% if d.last_seen %}{{ d.last_seen|int }}{% else %}—{% endif %}</td>
+          <td>{% if d.revoked %}<span class="tv-badge off">отозван</span>{% else %}<span class="tv-badge">активен</span>{% endif %}</td>
+          <td>{% if not d.revoked %}<button class="ghost" type="button" data-revoke-device="{{ d.id }}">Отозвать</button>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="tv-muted">Телевизоров пока нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll("[data-revoke-invite]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    if (!confirm("Отозвать этот код?")) return;
+    await fetch(`/tv/invites/${button.dataset.revokeInvite}/revoke`, {method: "POST"});
+    location.reload();
+  });
+});
+document.querySelectorAll("[data-revoke-device]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    if (!confirm("Отозвать это устройство?")) return;
+    await fetch(`/tv/devices/${button.dataset.revokeDevice}/revoke`, {method: "POST"});
+    location.reload();
+  });
+});
+</script>
+{% endblock %}

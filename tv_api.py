@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 
 from flask import (
     Blueprint, Response, current_app, jsonify, redirect, render_template, request,
-    stream_with_context, url_for,
+    send_file, stream_with_context, url_for,
 )
 
 import auth as auth_mod
@@ -21,6 +21,7 @@ from helper import app_dir
 
 tv_bp = Blueprint("tv", __name__)
 TV_DB_PATH = Path(app_dir()) / "tv.db"
+TV_APK_PATH = Path(app_dir()) / "VHS-TV.apk"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tv_invites (
@@ -219,6 +220,24 @@ def _event_rows(since_ts: float, allowed_ids: set[str], limit: int = 100):
             "active": bool(row["is_active"]),
         })
     return result
+
+
+@tv_bp.get("/tv/help")
+def tv_help_page():
+    # Инструкция должна быть доступна жильцу до входа в админку.
+    return render_template("tv_help.html")
+
+
+@tv_bp.get("/tv/download")
+def tv_download():
+    if not TV_APK_PATH.exists():
+        return render_template("tv_download.html")
+    return send_file(
+        TV_APK_PATH,
+        as_attachment=True,
+        download_name="VHS-TV.apk",
+        mimetype="application/vnd.android.package-archive",
+    )
 
 
 @tv_bp.get("/tv")

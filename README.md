@@ -534,6 +534,10 @@ start "" "C:\Program Files\Google\Chrome\Application\chrome.exe" ^
 
 ---
 
+## Android TV
+
+Профили этажей, коды квартир, привязка телевизоров и API для будущего приложения описаны в [docs/android-tv.md](docs/android-tv.md). Инструкция также доступна на сервере: `/tv/help`.
+
 ## Конфигурация (`config.yaml`)
 
 Полный шаблон — `config.example.yaml`. Основные секции:

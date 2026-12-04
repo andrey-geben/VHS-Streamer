@@ -1,4 +1,4 @@
-"""
+﻿"""
 Управление MediaMTX: запуск процесса, добавление/удаление потоков
 через HTTP API, чтение статуса, генерация FFmpeg-команд.
 """
@@ -51,7 +51,7 @@ def build_ip_passthrough_no_audio_cmd(camera, path_name: str) -> str:
         f"-f rtsp -rtsp_transport tcp "
         f"-pkt_size 800 "
         f"-muxdelay 0 -muxpreload 0 "
-        f"rtsp://localhost:{RTSP_PORT}/{path_name}"
+        f"rtsp://127.0.0.1:{RTSP_PORT}/{path_name}"
     )
     return (
         f'"{FFMPEG_PATH}" -nostdin -loglevel warning '
@@ -135,7 +135,7 @@ def build_raw_publisher_cmd(camera, path_name: str) -> str:
         f"-pkt_size 800 "
         f"-muxdelay 0 -muxpreload 0 "
         f"-bsf:v h264_mp4toannexb "
-        f"rtsp://localhost:{RTSP_PORT}/{path_name}"
+        f"rtsp://127.0.0.1:{RTSP_PORT}/{path_name}"
     )
 
     return (
@@ -163,7 +163,7 @@ def build_transcode_cmd(stream_cfg: dict) -> str:
 
     input_args = (
         f"-rtsp_transport tcp "
-        f"-i rtsp://localhost:{RTSP_PORT}/{stream_cfg['_raw_path']}"
+        f"-i rtsp://127.0.0.1:{RTSP_PORT}/{stream_cfg['_raw_path']}"
     )
 
     vf = []
@@ -225,7 +225,7 @@ def build_transcode_cmd(stream_cfg: dict) -> str:
         f"-f rtsp -rtsp_transport tcp -pkt_size 800 "
         f"-muxdelay 0 -muxpreload 0 "
         f"-bsf:v h264_mp4toannexb "
-        f"rtsp://localhost:{RTSP_PORT}/{out_path}"
+        f"rtsp://127.0.0.1:{RTSP_PORT}/{out_path}"
     )
 
     return (
@@ -452,12 +452,12 @@ def build_raw_path_config(camera, path_name: str | None = None) -> dict:
 def build_stream_path_config(stream_cfg: dict, raw_path: str) -> dict:
     """
     Конфиг пользовательского потока.
-    copy=true — source = rtsp://localhost:8554/<raw>
+    copy=true — source = rtsp://127.0.0.1:8554/<raw>
     copy=false — runOnInit с FFmpeg-транскодированием.
     """
     if stream_cfg.get("copy", True):
         return {
-            "source": f"rtsp://localhost:{RTSP_PORT}/{raw_path}",
+            "source": f"rtsp://127.0.0.1:{RTSP_PORT}/{raw_path}",
             "sourceOnDemand": True,
             "sourceOnDemandCloseAfter": "10s",
             "rtspTransport": "tcp",

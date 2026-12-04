@@ -3,7 +3,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-pip python3-dev \
     python3-opencv python3-numpy python3-yaml python3-requests python3-psutil python3-pil \
-    ffmpeg ca-certificates tzdata \
+    ffmpeg ca-certificates tzdata openssh-client \
     libgl1 libglib2.0-0 libgomp1 libsm6 libxext6 libxrender1 \
     build-essential \
     && rm -rf /var/lib/apt/lists/*

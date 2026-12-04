@@ -1091,6 +1091,15 @@ def api_set_archive():
     _save_config(st["config"], st["config_path"])
     storage = _archive_storage_status()
 
+    if archive.get("enabled") and not storage.get("available"):
+        archive["enabled"] = False
+        _save_config(st["config"], st["config_path"])
+        return jsonify({
+            "error": storage.get("reason") or "Внешнее хранилище не настроено",
+            "archive": archive,
+            "storage": storage,
+        }), 409
+
     return jsonify({
         "ok": True,
         "restart_required": "path" in payload,
@@ -1144,6 +1153,8 @@ def api_start_recorder(camera_id: str):
 
     archive_cfg = st["config"].get("archive", {})
     cam_cfg = _find_camera_cfg(st["config"], camera_id) or {}
+    if not _archive_storage_status().get("available"):
+        return jsonify({"error": "Сначала настройте внешнее хранилище архива"}), 409
     rec = Recorder(cam, archive_cfg, cam_cfg)
     rec.start()
     st["recorders"][camera_id] = rec

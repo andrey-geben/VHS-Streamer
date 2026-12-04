@@ -729,6 +729,9 @@ def human_size(num_bytes: float) -> str:
 
 app.jinja_env.globals["archive_root"] = archive_root
 app.jinja_env.globals["human_size"] = human_size
+app.jinja_env.globals["archive_available"] = lambda: bool(
+    archive_storage_status().get("available", False)
+)
 app.jinja_env.globals["APP_FOOTER"] = APP_FOOTER
 app.jinja_env.globals["APP_NAME"] = APP_NAME
 app.jinja_env.globals["APP_VERSION"] = __version__
@@ -1102,6 +1105,13 @@ def video_feed(camera_id: str):
 @app.route("/archive")
 @auth_mod.login_required
 def archive_page():
+    storage = archive_storage_status()
+    if not storage.get("available"):
+        return render_template(
+            "archive_unavailable.html",
+            archive_storage=storage,
+            user=g.user,
+        ), 409
     root = archive_root()
     cams_data = []
     for cam in cameras.values():
@@ -1141,6 +1151,8 @@ def archive_page():
 @app.route("/archive/<camera_id>/<date>/<filename>")
 @auth_mod.login_required
 def archive_file(camera_id: str, date: str, filename: str):
+    if not archive_storage_status().get("available"):
+        abort(404)
     if not can_access_camera(camera_id):
         abort(403)
     root = archive_root() / camera_id / date
@@ -1177,6 +1189,8 @@ def api_archive_timeline(camera_id: str):
           "cam_record_mode": "events" | "always" | "off",
         }
     """
+    if not archive_storage_status().get("available"):
+        return jsonify({"error": "archive storage is not configured"}), 409
     if not can_access_camera(camera_id):
         return jsonify({"error": "forbidden"}), 403
 

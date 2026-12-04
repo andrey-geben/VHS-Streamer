@@ -29,6 +29,7 @@
       <p class="tv-muted">Профиль этажа: все уличные камеры + камеры этого этажа. Телевизор получает только разрешённые камеры.</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="primary" href="{{ url_for('tv.tv_download') }}">Скачать APK</a>
       <a class="ghost" href="{{ url_for('tv.tv_help_page') }}">Инструкция</a>
       <a class="ghost" href="{{ url_for('settings.settings_page') }}">Настройки камер</a>
     </div>

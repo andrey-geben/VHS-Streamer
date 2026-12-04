@@ -82,11 +82,14 @@
     </style>
     <link rel="stylesheet" href="/static/css/theme.css?v=7">
     <link rel="stylesheet" href="/static/css/mosaic.css?v=1">
+    <link rel="stylesheet" href="/static/css/mobile.css?v=2">
 </head>
 <body>
 <header class="site-header">
     <div class="brand">🎥 VHS-Streamer</div>
-    <nav>
+    <button class="mobile-menu-btn" id="mobile-menu-btn" type="button"
+            aria-label="Открыть меню" aria-expanded="false">☰</button>
+    <nav id="site-nav">
         <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Камеры</a>
         <a href="{{ url_for('archive_page') }}" class="{% if request.endpoint == 'archive_page' %}active{% endif %}">Архив</a>
         <a href="{{ url_for('events_page') }}" class="{% if request.endpoint == 'events_page' %}active{% endif %}">
@@ -119,7 +122,6 @@
                 title="Установить VHS-Streamer как приложение">
             📲 Установить
         </button>
-    </nav>
     </nav>
 </header>
 <main>
@@ -155,6 +157,33 @@
         el.style.display = 'block';
         setTimeout(() => { el.style.display = 'none'; }, 3000);
     }
+
+    // Мобильное меню
+    (function () {
+        const header = document.querySelector('header.site-header');
+        const button = document.getElementById('mobile-menu-btn');
+        const nav = document.getElementById('site-nav');
+        if (!header || !button || !nav) return;
+        function closeMenu() {
+            header.classList.remove('nav-open');
+            button.setAttribute('aria-expanded', 'false');
+            button.textContent = '☰';
+        }
+        button.addEventListener('click', function () {
+            const open = header.classList.toggle('nav-open');
+            button.setAttribute('aria-expanded', open ? 'true' : 'false');
+            button.textContent = open ? '✕' : '☰';
+        });
+        nav.querySelectorAll('a').forEach(function (link) {
+            link.addEventListener('click', closeMenu);
+        });
+        document.addEventListener('click', function (event) {
+            if (!header.contains(event.target)) closeMenu();
+        });
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 820) closeMenu();
+        });
+    })();
 </script>
 <footer class="site-footer">
     <span>{{ APP_FOOTER }}</span>

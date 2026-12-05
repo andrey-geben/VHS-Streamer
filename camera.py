@@ -38,7 +38,7 @@ class Camera:
         self.fps: int = int(config.get("fps", 10))
         self.width: int = int(config.get("width", 640))
         self.height: int = int(config.get("height", 360))
-        # Метаданные для Android TV: этаж и уличная/внутренняя.
+        # Метаданные для Android TV: группа и общая/внутренняя.
         self.floor: int = int(config.get("floor", 0) or 0)
         self.location: str = str(config.get("location") or "indoor")
         self.transport: str | None = config.get("transport")

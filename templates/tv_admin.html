@@ -26,7 +26,7 @@
 <div class="tv-page">
   <div class="tv-head">
     <div><div class="kicker">Android TV</div><h1>Телевизоры и коды доступа</h1>
-      <p class="tv-muted">Профиль этажа: все уличные камеры + камеры этого этажа. Телевизор получает только разрешённые камеры.</p>
+      <p class="tv-muted">Профиль группы: все общие камеры + камеры этой группы. Пользователь сам решает, как группировать потоки.</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <a class="primary" href="{{ url_for('tv.tv_download') }}">Скачать APK</a>
@@ -38,16 +38,16 @@
 
   <div class="tv-grid">
     <section class="tv-card">
-      <h2>Камеры и этажи</h2>
-      <p>Задайте этаж и признак «уличная» в настройках камеры. Уличные камеры попадают во все профили этажей.</p>
+      <h2>Камеры и группы</h2>
+      <p>Задайте группу и признак «общая камера». Общие камеры доступны во всех группах.</p>
       <table class="tv-table">
-        <thead><tr><th>Камера</th><th>Этаж</th><th>Тип</th><th>Поток</th></tr></thead>
+        <thead><tr><th>Камера</th><th>Группа</th><th>Тип</th><th>Поток</th></tr></thead>
         <tbody>
         {% for c in cameras %}
           <tr>
             <td><b>{{ c.name or c.id }}</b><div class="tv-muted">{{ c.id }}</div></td>
             <td>{{ c.floor if c.floor is not none else '—' }}</td>
-            <td>{{ 'улица' if c.location == 'outdoor' else 'помещение' }}</td>
+            <td>{{ 'общая' if c.location == 'outdoor' else 'помещение' }}</td>
             <td>{% if c.streams_count %}<span class="tv-badge">есть</span>{% else %}<span class="tv-badge off">нет</span>{% endif %}</td>
           </tr>
         {% else %}<tr><td colspan="4" class="tv-muted">Камер нет.</td></tr>{% endfor %}
@@ -56,12 +56,12 @@
     </section>
 
     <section class="tv-card">
-      <h2>Новый код квартиры</h2>
-      <p>Один код — одна квартира. Телевизор вводит его один раз и получает токен.</p>
+      <h2>Новый код ТВ-приставки</h2>
+      <p>Один код — одна ТВ-приставка. Телевизор вводит его один раз и получает токен.</p>
       <form class="tv-form" method="post" action="{{ url_for('tv.tv_create_invite') }}">
-        <label>Этаж<input name="floor" type="number" min="0" max="100" value="1" required></label>
-        <label>Квартира<input name="apartment" placeholder="например, 12" required></label>
-        <label>Устройств по коду<input name="max_devices" type="number" min="1" max="10" value="1"></label>
+        <label>Группа<input name="floor" type="number" min="0" max="100" value="1" required></label>
+        <label>Приставка<input name="apartment" placeholder="например, касса 1" required></label>
+        <label>Приставок по коду<input name="max_devices" type="number" min="1" max="10" value="1"></label>
         <label>Срок, дней<input name="days" type="number" min="1" max="365" value="30"></label>
         <label class="full">Свой код (необязательно)<input name="code" placeholder="оставьте пустым для генерации"></label>
         <button class="primary" type="submit" style="justify-self:start">Создать код</button>
@@ -72,7 +72,7 @@
   <section class="tv-card" style="margin-top:14px">
     <h2>Коды доступа</h2>
     <table class="tv-table">
-      <thead><tr><th>Код</th><th>Этаж</th><th>Квартира</th><th>Использовано</th><th>Статус</th><th></th></tr></thead>
+      <thead><tr><th>Код</th><th>Группа</th><th>Приставка</th><th>Использовано</th><th>Статус</th><th></th></tr></thead>
       <tbody>
       {% for i in invites %}
         <tr>
@@ -89,9 +89,9 @@
   </section>
 
   <section class="tv-card" style="margin-top:14px">
-    <h2>Подключённые телевизоры</h2>
+    <h2>Подключённые ТВ-приставки</h2>
     <table class="tv-table">
-      <thead><tr><th>Устройство</th><th>Квартира</th><th>Этаж</th><th>Последняя связь</th><th>Статус</th><th></th></tr></thead>
+      <thead><tr><th>Устройство</th><th>Приставка</th><th>Группа</th><th>Последняя связь</th><th>Статус</th><th></th></tr></thead>
       <tbody>
       {% for d in devices %}
         <tr>
@@ -102,7 +102,7 @@
           <td>{% if d.revoked %}<span class="tv-badge off">отозван</span>{% else %}<span class="tv-badge">активен</span>{% endif %}</td>
           <td>{% if not d.revoked %}<button class="ghost" type="button" data-revoke-device="{{ d.id }}">Отозвать</button>{% endif %}</td>
         </tr>
-      {% else %}<tr><td colspan="6" class="tv-muted">Телевизоров пока нет.</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="6" class="tv-muted">Приставок пока нет.</td></tr>{% endfor %}
       </tbody>
     </table>
   </section>

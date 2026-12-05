@@ -1,4 +1,4 @@
-"""Android TV profiles, apartment invites and device API for VHS-Streamer."""
+"""Android TV groups, TV-device invites and device API for VHS-Streamer."""
 from __future__ import annotations
 
 import hashlib
@@ -185,6 +185,8 @@ def _profile_payload(device: dict) -> dict:
         "name": device.get("name") or "",
         "apartment": device.get("apartment") or "",
         "floor": floor,
+        "device_name": device.get("apartment") or "",
+        "group": floor,
         "selected": selected,
         "max_streams": _MAX_CAMERAS,
         "cameras": cameras,
@@ -274,8 +276,8 @@ def tv_admin_page():
 @tv_bp.post("/tv/invites")
 @auth_mod.admin_required
 def tv_create_invite():
-    floor = max(0, int(request.form.get("floor") or 1))
-    apartment = (request.form.get("apartment") or "").strip()
+    floor = max(0, int(request.form.get("floor") or request.form.get("group") or 1))
+    apartment = (request.form.get("apartment") or request.form.get("device_name") or "").strip()
     try:
         max_devices = max(1, min(10, int(request.form.get("max_devices") or 1)))
     except (TypeError, ValueError):
@@ -295,7 +297,10 @@ def tv_create_invite():
         except sqlite3.IntegrityError:
             return redirect(url_for("tv.tv_admin_page", message=f"Код {code} уже существует."))
     if request.is_json:
-        return jsonify({"ok": True, "code": code, "floor": floor, "apartment": apartment})
+        return jsonify({
+            "ok": True, "code": code, "floor": floor, "apartment": apartment,
+            "group": floor, "device_name": apartment,
+        })
     return redirect(url_for("tv.tv_admin_page", message=f"Код создан: {code}"))
 
 
@@ -304,10 +309,10 @@ def tv_create_invite():
 def tv_create_invite_api():
     data = request.get_json(silent=True) or {}
     try:
-        floor = max(0, min(100, int(data.get("floor", 1))))
+        floor = max(0, min(100, int(data.get("floor", data.get("group", 1)))))
     except (TypeError, ValueError):
         floor = 1
-    apartment = str(data.get("apartment") or "").strip()
+    apartment = str(data.get("apartment") or data.get("device_name") or "").strip()
     try:
         max_devices = max(1, min(10, int(data.get("max_devices") or 1)))
     except (TypeError, ValueError):
@@ -326,7 +331,10 @@ def tv_create_invite_api():
             )
         except sqlite3.IntegrityError:
             return jsonify({"error": "code already exists"}), 409
-    return jsonify({"ok": True, "code": code, "floor": floor, "apartment": apartment})
+    return jsonify({
+        "ok": True, "code": code, "floor": floor, "apartment": apartment,
+        "group": floor, "device_name": apartment,
+    })
 
 
 @tv_bp.post("/tv/invites/<int:invite_id>/revoke")

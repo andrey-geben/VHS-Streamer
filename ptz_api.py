@@ -90,6 +90,18 @@ def _guard(camera_id):
     return camera, None
 
 
+
+def _go_home(camera: dict) -> bool:
+    """Вернуть камеру в исходное положение: пресет, если задан, иначе GotoHomePosition."""
+    user, password = _creds(camera)
+    endpoint = _endpoint(camera)
+    profile = _profile(camera)
+    preset = str(camera.get("ptz_home_preset") or "").strip()
+    if preset:
+        return bool(onvif.ptz_goto_preset(endpoint, user, password, profile, preset))
+    return bool(onvif.ptz_home(endpoint, user, password, profile))
+
+
 @ptz_bp.post("/api/ptz/<camera_id>/move")
 def ptz_move(camera_id):
     camera, error = _guard(camera_id)
@@ -137,7 +149,7 @@ def ptz_home(camera_id):
     try:
         if not _profile(camera):
             return jsonify({"error": "камера не поддерживает PTZ"}), 501
-        if not onvif.ptz_home(_endpoint(camera), user, password, _profile(camera)):
+        if not _go_home(camera):
             return jsonify({"error": "камера отклонила команду"}), 502
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
@@ -215,7 +227,7 @@ def ptz_cruise_start(camera_id):
             index += 1
             stop_event.wait(dwell)
         try:
-            onvif.ptz_home(endpoint, user, password, profile)
+            _go_home(camera)
         except Exception:  # noqa: BLE001
             pass
 

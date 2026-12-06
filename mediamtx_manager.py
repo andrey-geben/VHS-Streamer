@@ -1,4 +1,4 @@
-﻿"""
+"""
 Управление MediaMTX: запуск процесса, добавление/удаление потоков
 через HTTP API, чтение статуса, генерация FFmpeg-команд.
 """
@@ -208,7 +208,7 @@ def build_transcode_cmd(stream_cfg: dict) -> str:
         )
 
     # Аудио: копируем без перекодирования, если включено
-    audio_args = "-c:a copy" if audio else "-an"
+    audio_args = "-c:a aac -ar 44100 -ac 1" if audio else "-an"
 
     # Выходной путь — из stream_cfg["path"] (например "/cam1_s1"
     # → "cam1_s1"). На Windows cmd.exe не разворачивает $MTX_PATH,

@@ -51,7 +51,7 @@ document.querySelectorAll('input[name=floor]').forEach(function (input) {
         </div>
         <input type="hidden" name="ids" id="bulk-ids">
         <label style="display:flex;gap:8px;align-items:center">Видно всем<input type="checkbox" name="scope_all" value="1"></label>
-        <label>Уровень 2 — №<input name="floor" list="l2-list" placeholder="4"></label>
+        <label>Уровень 2 — №{% if hierarchy.level2 %}<select name="floor">{% for item in hierarchy.level2 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</select>{% else %}<input name="floor" list="l2-list" placeholder="4">{% endif %}</label>
         <label>Уровень 3 — группа<input name="level3" list="l3-list" placeholder="B"></label>
         <button type="submit" onclick="document.getElementById('bulk-ids').value = Array.from(document.querySelectorAll('input[name=pick]:checked')).map(function(b){return b.value}).join(',')">Применить</button>
     </form>
@@ -379,7 +379,7 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
         <label>Название<input name="name" value="{{ c.name or '' }}" placeholder="Вход в подъезд"></label>
         <label>Тип / помещение<select name="location">{% for loc in locations %}<option value="{{ loc.name }}" {% if c.location == loc.name %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}</select></label>
         <label>Уровень 1 — объект<input type="checkbox" name="scope_all" value="1" {% if (c.scope or 2)|int == 1 %}checked{% endif %}><span class="help" data-help="Камеру видят все приставки объекта: общий холл, вход в подъезд, парковка.">?</span></label>
-        <label>Уровень 2 — №<input name="floor" list="l2-list" value="{{ c.floor if c.floor is not none else '' }}" placeholder="4"><span class="help" data-help="Номер второго уровня (этажа). Приставки этого уровня видят камеру, если она не ограничена третьим уровнем.">?</span></label>
+        <label>Уровень 2 — №{% if hierarchy.level2 %}<select name="floor">{% for item in hierarchy.level2 %}<option value="{{ item.value }}" {% if (c.floor|string) == (item.value|string) %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select>{% else %}<input name="floor" type="number" value="{{ c.floor if c.floor is not none else '' }}" placeholder="4">{% endif %}<span class="help" data-help="Номер второго уровня (этажа). Приставки этого уровня видят камеру, если она не ограничена третьим уровнем.">?</span></label>
         <label>Уровень 3 — группа<input name="level3" list="l3-list" value="{{ c.level3 or '' }}" placeholder="B"><span class="help" data-help="Третья ступень: секция, крыло, офис. Камеру видят только приставки этого уровня и этой группы (например, глазок у двери секции).">?</span></label>
         <label style="display:flex;gap:8px;align-items:center">Общая камера
             <input type="checkbox" name="shared" value="1" {% if c.shared %}checked{% endif %}><span class="help" data-help="Общая камера видна всем приставкам объекта: холл, вход, парковка.">?</span>

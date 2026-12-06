@@ -702,14 +702,33 @@ def tv_hierarchy_import():
         data = json.loads(payload)
     except ValueError:
         return redirect(url_for("tv.tv_admin_page"))
+    added = 0
+    skipped = 0
     if isinstance(data, dict):
         config_data = _cfg()
         hierarchy = config_data.setdefault("hierarchy", {})
         for level in ("level2", "level3"):
-            if isinstance(data.get(level), list):
-                hierarchy[level] = data[level]
+            incoming = data.get(level)
+            if not isinstance(incoming, list):
+                continue
+            items = hierarchy.setdefault(level, [])
+            known = {str(item.get("value")) for item in items}
+            for entry in incoming:
+                if not isinstance(entry, dict) or not str(entry.get("value") or "").strip():
+                    skipped += 1
+                    continue
+                value = str(entry.get("value")).strip()
+                if value in known:
+                    skipped += 1
+                    continue
+                item = {"value": value, "label": str(entry.get("label") or value)}
+                if level == "level3":
+                    item["level2"] = str(entry.get("level2") or "")
+                items.append(item)
+                known.add(value)
+                added += 1
         _save_cfg(config_data)
-    return redirect(url_for("tv.tv_admin_page"))
+    return redirect(url_for("tv.tv_admin_page", message=f"Импорт: добавлено {added}, пропущено дублей {skipped}"))
 
 
 

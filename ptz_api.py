@@ -8,6 +8,7 @@ from flask import Blueprint, jsonify, request
 
 import auth as auth_mod
 import onvif_client as onvif
+import ptz_autohome
 
 ptz_bp = Blueprint("ptz", __name__)
 log = logging.getLogger("security")
@@ -107,6 +108,7 @@ def ptz_move(camera_id):
     camera, error = _guard(camera_id)
     if error:
         return error
+    ptz_autohome.touch(camera_id)
     payload = request.get_json(silent=True) or {}
     user, password = _creds(camera)
     try:
@@ -188,6 +190,7 @@ def ptz_preset(camera_id, preset):
     camera, error = _guard(camera_id)
     if error:
         return error
+    ptz_autohome.touch(camera_id)
     user, password = _creds(camera)
     try:
         onvif.ptz_goto_preset(_endpoint(camera), user, password, _profile(camera), str(preset))

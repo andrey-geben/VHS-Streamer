@@ -1903,6 +1903,12 @@ if __name__ == "__main__":
     except Exception as _exc:  # noqa: BLE001
         logger.warning("TV discovery не запущен: %s", _exc)
     try:
+        import ptz_autohome
+
+        ptz_autohome.start(lambda: app.config.get("APP_CONFIG", {}))
+    except Exception as _ah_exc:  # noqa: BLE001
+        logger.warning("Автовозврат PTZ не запущен: %s", _ah_exc)
+    try:
         app.run(host=host, port=port, threaded=True, debug=False)
     finally:
         logger.info("Останавливаю компоненты...")

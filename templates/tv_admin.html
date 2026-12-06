@@ -132,6 +132,7 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
     <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_group') }}">
         <label>Номер группы<input name="floor" type="number" min="0" max="100" value="1" required></label>
         <label>Название<input name="name" placeholder="Подъезд 1"></label>
+        <label>Помещение<select name="location"><option value="">— не привязано —</option>{% for loc in locations %}<option value="{{ loc.name }}">{{ loc.name }}</option>{% endfor %}</select></label>
         <label class="full">Разрешённые сети (CIDR через запятую)<input name="networks" placeholder="192.168.1.0/24, 10.10.0.0/24"></label>
         <label class="full">Примечание<input name="note"></label>
         <div class="full"><button class="btn" type="submit">Сохранить группу</button></div>
@@ -140,7 +141,7 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
     {% for g in groups %}
     <div class="tv-card" style="margin-top:12px">
         <b>{{ g.name or 'Группа' }} №{{ g.floor }}</b>
-        <div class="muted">{{ g.networks or 'сети не ограничены' }}{% if g.note %} · {{ g.note }}{% endif %}</div>
+        <div class="muted">{{ g.networks or 'сети не ограничены' }}{% if g.location %} · помещение: {{ g.location }}{% endif %}{% if g.note %} · {{ g.note }}{% endif %}</div>
         <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_group_streams', floor=g.floor) }}">
             {% for s in all_streams %}
             <label class="full" style="display:flex;gap:8px;align-items:center">

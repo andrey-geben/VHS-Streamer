@@ -93,6 +93,9 @@ def _init():
             for name, kind in (("Подъезд", "entrance"), ("Двор", "yard"), ("Паркинг", "parking"), ("Техпомещение", "utility"), ("КПП", "checkpoint")):
                 db.execute("INSERT OR IGNORE INTO locations (name, kind) VALUES (?, ?)", (name, kind))
         columns = [row["name"] for row in db.execute("PRAGMA table_info(tv_devices)")]
+        group_columns = [row["name"] for row in db.execute("PRAGMA table_info(tv_groups)")]
+        if "location" not in group_columns:
+            db.execute("ALTER TABLE tv_groups ADD COLUMN location TEXT NOT NULL DEFAULT ''")
         if "ip" not in columns:
             db.execute("ALTER TABLE tv_devices ADD COLUMN ip TEXT NOT NULL DEFAULT ''")
 
@@ -140,17 +143,23 @@ def _allowed_cameras(floor: int) -> list[dict]:
         if stream.get("enabled", True) and stream.get("camera_id"):
             streams.setdefault(str(stream["camera_id"]), []).append(stream)
     mapped = _group_streams(floor)
+    group_location = ""
+    with _db() as db:
+        row = db.execute("SELECT location FROM tv_groups WHERE floor=?", (floor,)).fetchone()
+        if row:
+            group_location = str(row["location"] or "")
     result = []
     for camera in cfg.get("cameras", []) or []:
-        if not _camera_allowed(camera, floor):
-            if not mapped:
-                continue
-            camera_id_check = str(camera.get("id") or "")
-            paths = {str(s.get("path") or "").strip("/") for s in streams.get(camera_id_check, [])}
-            if not (paths & mapped):
-                continue
         camera_id = str(camera.get("id") or "")
         if not camera_id:
+            continue
+        paths = {str(s.get("path") or "").strip("/") for s in streams.get(camera_id, [])}
+        allowed = _camera_allowed(camera, floor)
+        if not allowed and group_location and str(camera.get("location") or "") == group_location:
+            allowed = True
+        if not allowed and mapped and (paths & mapped):
+            allowed = True
+        if not allowed:
             continue
         stream = (streams.get(camera_id) or [None])[0]
         result.append({
@@ -462,11 +471,13 @@ def tv_save_group():
     name = (request.form.get("name") or f"Группа {floor}").strip()[:80]
     networks = (request.form.get("networks") or "").strip()[:300]
     note = (request.form.get("note") or "").strip()[:300]
+    location = (request.form.get("location") or "").strip()[:60]
     with _db() as db:
         db.execute(
-            "INSERT INTO tv_groups (floor, name, networks, note) VALUES (?, ?, ?, ?) "
-            "ON CONFLICT(floor) DO UPDATE SET name=excluded.name, networks=excluded.networks, note=excluded.note",
-            (floor, name, networks, note),
+            "INSERT INTO tv_groups (floor, name, networks, note, location) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(floor) DO UPDATE SET name=excluded.name, networks=excluded.networks, "
+            "note=excluded.note, location=excluded.location",
+            (floor, name, networks, note, location),
         )
     return redirect(url_for("tv.tv_admin_page"))
 

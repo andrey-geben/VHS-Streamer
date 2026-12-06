@@ -726,6 +726,11 @@ app.register_blueprint(streams_bp)
 app.register_blueprint(diagnostics_bp)
 app.register_blueprint(integration_bp)
 app.register_blueprint(tv_bp)
+try:
+    from webauthn_api import webauthn_bp
+    app.register_blueprint(webauthn_bp)
+except Exception as _wa_exc:  # noqa: BLE001
+    logger.warning("WebAuthn не подключён: %s", _wa_exc)
 app.register_blueprint(provisioning_bp)
 
 

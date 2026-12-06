@@ -107,7 +107,7 @@ rtmpServerKey: server.key
 rtmpServerCert: server.crt
 rtmpTrustedProxies: []
 hls: true
-hlsAddress: 127.0.0.1:8888
+hlsAddress: :8888
 hlsEncryption: false
 hlsServerKey: server.key
 hlsServerCert: server.crt

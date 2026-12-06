@@ -185,7 +185,7 @@ def _stream_urls(stream: dict | None) -> dict:
     auth = f"admin:{token}@"
     return {
         "webrtc_url": f"http://{auth}{host}:8889{path}/",
-        "hls_url": f"http://{request.host}/media/hls{path}/index.m3u8",
+        "hls_url": f"http://{host}:8888{path}/index.m3u8",
         "hls_path": f"/media/hls{path}/index.m3u8",
         "path": path,
     }

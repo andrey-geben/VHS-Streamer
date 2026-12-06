@@ -513,7 +513,7 @@ def tv_pair():
             "INSERT INTO tv_devices (token_hash, name, apartment, floor, invite_id, created_at, ip) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (_hash_token(token), device_name, invite["apartment"] or "",
-             int(invite["floor"]), invite["id"], time.time()),
+             int(invite["floor"]), invite["id"], time.time(), request.remote_addr or ""),
         )
         db.execute(
             "UPDATE tv_invites SET devices_used=devices_used+1 WHERE id=?",

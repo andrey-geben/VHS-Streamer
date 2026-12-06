@@ -464,6 +464,39 @@ def tv_delete_location(location_id: int):
         db.execute("DELETE FROM locations WHERE id=?", (location_id,))
     return redirect(url_for("tv.tv_admin_page"))
 
+
+
+@tv_bp.post("/tv/locations/<int:location_id>/rename")
+@auth_mod.admin_required
+def tv_rename_location(location_id: int):
+    import yaml
+
+    new_name = (request.form.get("name") or "").strip()[:60]
+    if not new_name:
+        return redirect(url_for("tv.tv_admin_page"))
+    with _db() as db:
+        row = db.execute("SELECT name FROM locations WHERE id=?", (location_id,)).fetchone()
+        if not row:
+            return redirect(url_for("tv.tv_admin_page"))
+        old_name = str(row["name"])
+        db.execute("UPDATE locations SET name=? WHERE id=?", (new_name, location_id))
+        db.execute("UPDATE tv_groups SET location=? WHERE location=?", (new_name, old_name))
+    config_data = _cfg()
+    changed = False
+    for camera in config_data.get("cameras") or []:
+        if str(camera.get("location") or "") == old_name:
+            camera["location"] = new_name
+            changed = True
+    for stream in config_data.get("streams") or []:
+        if str(stream.get("location") or "") == old_name:
+            stream["location"] = new_name
+            changed = True
+    if changed:
+        with open(app_dir() / "config.yaml", "w", encoding="utf-8") as handle:
+            yaml.safe_dump(config_data, handle, allow_unicode=True, sort_keys=False)
+        current_app.config["APP_CONFIG"] = config_data
+    return redirect(url_for("tv.tv_admin_page"))
+
 @tv_bp.post("/tv/groups")
 @auth_mod.admin_required
 def tv_save_group():

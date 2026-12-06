@@ -234,7 +234,7 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
         <tbody>
         {% for loc in locations %}
         <tr>
-            <td>{{ loc.name }}</td>
+            <td><form method="post" action="{{ url_for('tv.tv_rename_location', location_id=loc.id) }}" style="display:flex;gap:6px"><input name="name" value="{{ loc.name }}" style="min-width:160px"><button class="ghost" type="submit">Переименовать</button></form></td>
             <td>{{ loc.kind }}</td>
             <td>{{ loc.note }}</td>
             <td><form method="post" action="{{ url_for('tv.tv_delete_location', location_id=loc.id) }}"><button class="ghost" type="submit">Удалить</button></form></td>

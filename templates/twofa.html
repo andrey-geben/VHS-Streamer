@@ -8,6 +8,20 @@
 
 {% if message %}<div class="notice {{ 'err' if error else '' }}">{{ message }}</div>{% endif %}
 
+<section class="panel" style="max-width:640px">
+    <h2>Важно для эксплуатации</h2>
+    <ul class="features">
+        <li><b>twofa.db — критичный файл.</b> Без него при включённой 2FA войти нельзя.
+            Включите его в резервные копии вместе с <code>config.yaml</code>.</li>
+        <li>Файл лежит рядом с приложением и <b>веб-сервером не отдаётся</b> — скачать его
+            через сайт невозможно.</li>
+        <li>При переносе сервера копируйте <code>config.yaml</code> + <code>twofa.db</code>
+            <b>вместе</b>: иначе после переезда вход будет заблокирован.</li>
+        <li>Резервные коды хранятся только как хеши — после включения сохраните их
+            один раз в надёжном месте.</li>
+    </ul>
+</section>
+
 {% if recovery %}
 <section class="panel" style="max-width:640px">
     <h2>Резервные коды</h2>

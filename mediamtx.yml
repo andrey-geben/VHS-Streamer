@@ -1,4 +1,4 @@
-﻿logLevel: info
+logLevel: info
 logDestinations:
 - stdout
 logStructured: false
@@ -34,6 +34,11 @@ authInternalUsers:
   - action: api
   - action: metrics
   - action: pprof
+- user: vhs_1_s1
+  pass: sha256:yk2x+4gdvouWPjy7oYt4IpotI1/2O9Ny9sWEkq1+jXc=
+  permissions:
+  - action: read
+    path: /1_s1
 authHTTPAddress: null
 authHTTPFingerprint: null
 authHTTPExclude: []
@@ -44,7 +49,7 @@ authJWTExclude: []
 authJWTIssuer: null
 authJWTAudience: null
 api: true
-apiAddress: :9997
+apiAddress: 127.0.0.1:9997
 apiEncryption: false
 apiServerKey: server.key
 apiServerCert: server.crt
@@ -78,7 +83,7 @@ rtspTransports:
 - multicast
 - tcp
 rtspEncryption: 'no'
-rtspAddress: :8554
+rtspAddress: 127.0.0.1:8554
 rtspsAddress: :8322
 rtpAddress: :8000
 rtcpAddress: :8001
@@ -96,13 +101,13 @@ rtspAuthMethods:
 rtspTrustedProxies: []
 rtmp: true
 rtmpEncryption: 'no'
-rtmpAddress: :1935
+rtmpAddress: 127.0.0.1:1935
 rtmpsAddress: :1936
 rtmpServerKey: server.key
 rtmpServerCert: server.crt
 rtmpTrustedProxies: []
 hls: true
-hlsAddress: :8888
+hlsAddress: 127.0.0.1:8888
 hlsEncryption: false
 hlsServerKey: server.key
 hlsServerCert: server.crt
@@ -110,8 +115,8 @@ hlsAllowOrigins:
 - '*'
 hlsTrustedProxies: []
 hlsAlwaysRemux: false
-hlsVariant: lowLatency
-hlsSegmentCount: 7
+hlsVariant: mpegts
+hlsSegmentCount: 5
 hlsSegmentDuration: 1s
 hlsPartDuration: 200ms
 hlsSegmentMaxSize: 50M
@@ -137,7 +142,7 @@ webrtcSTUNGatherTimeout: 5s
 webrtcHandshakeTimeout: 10s
 webrtcTrackGatherTimeout: 2s
 srt: true
-srtAddress: :8890
+srtAddress: 127.0.0.1:8890
 moq: true
 moqHTTP2Address: :8892
 moqHTTP3Address: :8892

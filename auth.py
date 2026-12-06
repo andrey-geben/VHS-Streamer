@@ -348,6 +348,12 @@ def do_login(username: str, password: str) -> bool:
     return True
 
 
+def login_session(user: dict) -> None:
+    """Создать сессию по готовому профилю (после второго фактора)."""
+    session["user"] = user
+    session.permanent = True
+    session["mtx_token"] = create_mtx_token(user.get("username", ""))
+
 def do_logout():
     token = session.pop("mtx_token", None)
     if token:

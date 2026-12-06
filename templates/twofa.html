@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Двухфакторная защита — VHS-Streamer{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Двухфакторная защита (TOTP)</h1>
+    <p>Секрет хранится на сервере. Код считает приложение на телефоне — без интернета и без аккаунтов Google/Apple.</p>
+</div>
+
+{% if message %}<div class="notice {{ 'err' if error else '' }}">{{ message }}</div>{% endif %}
+
+{% if recovery %}
+<section class="panel" style="max-width:640px">
+    <h2>Резервные коды</h2>
+    <p>Сохраните коды один раз. Каждый работает один раз и заменяет код из приложения.</p>
+    <pre class="mono" style="font-size:15px;line-height:1.7">{{ recovery|join('\n') }}</pre>
+    <p class="muted">Больше сервер их не покажет — только хеши.</p>
+</section>
+{% endif %}
+
+<section class="panel" style="max-width:640px">
+    {% if enabled %}
+        <h2>Статус: включена</h2>
+        <p>Для входа нужен код из приложения или резервный код.</p>
+        <form method="post">
+            <input type="hidden" name="action" value="disable">
+            <label>Пароль</label>
+            <input type="password" name="password" required autocomplete="current-password">
+            <label>Код из приложения</label>
+            <input name="code" required inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+            <div class="row-actions" style="margin-top:16px">
+                <button class="btn" type="submit">Отключить 2FA</button>
+            </div>
+        </form>
+    {% else %}
+        <h2>Статус: выключена</h2>
+        {% if secret %}
+            <p>Добавьте в приложение-аутентификатор (Aegis, KeePassXC, FreeOTP) вручную:</p>
+            <p>Секрет: <code class="mono">{{ secret }}</code></p>
+            <p class="muted">Ссылка для приложения: <code class="mono" style="word-break:break-all">{{ uri }}</code></p>
+            <form method="post">
+                <input type="hidden" name="action" value="enable">
+                <label>Пароль</label>
+                <input type="password" name="password" required autocomplete="current-password">
+                <label>Код из приложения</label>
+                <input name="code" required inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+                <div class="row-actions" style="margin-top:16px">
+                    <button class="btn primary" type="submit">Включить 2FA</button>
+                </div>
+            </form>
+        {% else %}
+            <form method="post">
+                <input type="hidden" name="action" value="start">
+                <label>Пароль</label>
+                <input type="password" name="password" required autocomplete="current-password">
+                <div class="row-actions" style="margin-top:16px">
+                    <button class="btn primary" type="submit">Начать настройку</button>
+                </div>
+            </form>
+        {% endif %}
+    {% endif %}
+</section>
+{% endblock %}

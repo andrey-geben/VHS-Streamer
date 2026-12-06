@@ -849,6 +849,12 @@ def login():
             ), 429
         if auth_mod.do_login(u, p):
             security.note_success(u)
+            _rec = _user_record(u) or {}
+            if _rec.get("totp_enabled"):
+                session.pop("user", None)
+                session.pop("mtx_token", None)
+                session["totp_pending"] = u
+                return redirect(url_for("login_2fa", next=request.args.get("next") or ""))
             response = redirect(request.args.get("next") or url_for("index"))
             user = session.get("user") or {}
             secret = (config.get("security", {}) or {}).get("sso_secret", "")
@@ -1639,6 +1645,137 @@ def password_change():
             message = "Пароль изменён."
 
     return render_template("password.html", message=message, error=error)
+
+# ======================================================================
+#  Двухфакторная защита (TOTP + резервные коды)
+# ======================================================================
+def _user_record(username: str) -> dict | None:
+    for item in ((load_config().get("security") or {}).get("users") or []):
+        if item.get("username") == username:
+            return item
+    return None
+
+
+def _save_security(config_data: dict) -> None:
+    import yaml
+
+    with open(CONFIG_PATH, "w", encoding="utf-8") as handle:
+        yaml.safe_dump(config_data, handle, allow_unicode=True, sort_keys=False)
+    app.config["APP_CONFIG"] = config_data
+
+
+def _start_session(username: str) -> None:
+    record = _user_record(username) or {}
+    auth_mod.login_session({
+        "username": username,
+        "role": record.get("role", "viewer"),
+        "cameras": record.get("cameras"),
+    })
+
+
+@app.route("/login/2fa", methods=["GET", "POST"])
+def login_2fa():
+    import totp_lib
+
+    username = session.get("totp_pending")
+    if not username:
+        return redirect(url_for("login"))
+    record = _user_record(username) or {}
+    error = ""
+    if request.method == "POST":
+        value = (request.form.get("code") or "").strip()
+        ok = bool(record.get("totp_secret")) and totp_lib.verify(record["totp_secret"], value)
+        if not ok:
+            digest = totp_lib.hash_code(value)
+            codes = list(record.get("recovery_hashes") or [])
+            if digest in codes:
+                codes.remove(digest)
+                config_data = load_config()
+                for item in (config_data.get("security") or {}).get("users", []):
+                    if item.get("username") == username:
+                        item["recovery_hashes"] = codes
+                _save_security(config_data)
+                ok = True
+        if ok:
+            session.pop("totp_pending", None)
+            _start_session(username)
+            security_note = f"SECURITY 2fa ok user={username}"
+            logging.getLogger("security").info(security_note)
+            response = redirect(request.args.get("next") or url_for("index"))
+            secret = (load_config().get("security") or {}).get("sso_secret", "")
+            user = session.get("user") or {}
+            return auth_mod.vhs_sso.set_cookie(
+                response, secret, user.get("username", username), user.get("role", "admin")
+            )
+        error = "Неверный код"
+        logging.getLogger("security").warning("SECURITY 2fa failed user=%s", username)
+    return render_template("twofa_login.html", error=error, username=username)
+
+
+@app.route("/settings/2fa", methods=["GET", "POST"])
+def settings_2fa():
+    import totp_lib
+
+    user = session.get("user") or {}
+    username = user.get("username")
+    if not username:
+        return redirect(url_for("login", next=request.path))
+
+    record = _user_record(username) or {}
+    message = ""
+    error = False
+    recovery: list[str] = []
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        password = request.form.get("password", "")
+        code_value = (request.form.get("code") or "").strip()
+        config_data = load_config()
+        users = (config_data.get("security") or {}).get("users") or []
+        item = next((u for u in users if u.get("username") == username), None)
+
+        if item is None:
+            message, error = "Пользователь не найден.", True
+        elif item.get("password") != password:
+            message, error = "Неверный пароль.", True
+        elif action == "start":
+            item["totp_secret"] = totp_lib.new_secret()
+            item["totp_enabled"] = False
+            _save_security(config_data)
+            record = item
+        elif action == "enable":
+            if not item.get("totp_secret") or not totp_lib.verify(item["totp_secret"], code_value):
+                message, error = "Код не подошёл. Проверьте время на телефоне.", True
+            else:
+                recovery = totp_lib.new_recovery_codes()
+                item["totp_enabled"] = True
+                item["recovery_hashes"] = [totp_lib.hash_code(c) for c in recovery]
+                _save_security(config_data)
+                record = item
+                message = "2FA включена. Сохраните резервные коды."
+                logging.getLogger("security").info("SECURITY 2fa enabled user=%s", username)
+        elif action == "disable":
+            if item.get("totp_enabled") and not totp_lib.verify(item.get("totp_secret", ""), code_value):
+                message, error = "Неверный код.", True
+            else:
+                item.pop("totp_secret", None)
+                item.pop("recovery_hashes", None)
+                item["totp_enabled"] = False
+                _save_security(config_data)
+                record = item
+                message = "2FA отключена."
+                logging.getLogger("security").warning("SECURITY 2fa disabled user=%s", username)
+
+    secret = record.get("totp_secret", "")
+    return render_template(
+        "twofa.html",
+        enabled=bool(record.get("totp_enabled")),
+        secret=secret,
+        uri=totp_lib.provisioning_uri(secret, username) if secret else "",
+        recovery=recovery,
+        message=message,
+        error=error,
+    )
 
 if __name__ == "__main__":
     # ---- MJPEG-дублирование ----

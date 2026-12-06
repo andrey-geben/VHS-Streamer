@@ -112,6 +112,7 @@
         <a href="{{ url_for('provisioning.provisioning_page') }}" class="{% if request.endpoint and request.endpoint.startswith('provisioning.') %}active{% endif %}">Развёртывание</a>
         <a href="{{ url_for('settings.settings_page') }}" class="{% if request.endpoint == 'settings.settings_page' %}active{% endif %}">Настройки</a>
 <a href="{{ url_for('password_change') }}" class="{% if request.endpoint == 'password_change' %}active{% endif %}">Пароль</a>
+<a href="{{ url_for('settings_2fa') }}" class="{% if request.endpoint == 'settings_2fa' %}active{% endif %}">2FA</a>
 <a href="{{ url_for('system_updates') }}" class="{% if request.endpoint == 'system_updates' %}active{% endif %}">Обновления</a>
         <a href="{{ url_for('integrations.system_page') }}" class="{% if request.endpoint == 'integrations.system_page' %}active{% endif %}">Система</a>
         <a href="{{ url_for('api_status') }}">API</a>

@@ -59,7 +59,7 @@ def _watch(config_getter) -> None:
                 continue
             if now - _last_manual.get(camera_id, 0) < idle_seconds:
                 continue
-            if now - _last_sent.get(camera_id, 0) < 60:
+            if now - _last_sent.get(camera_id, 0) < 20:
                 continue
 
             ptz = camera.get("ptz") or {}

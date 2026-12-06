@@ -632,6 +632,19 @@ def tv_hierarchy_add():
             entry["level2"] = parent
         items.append(entry)
         _save_cfg(config_data)
+        if level == "level2":
+            try:
+                floor_number = int(value)
+            except ValueError:
+                floor_number = None
+            if floor_number is not None:
+                with _db() as db:
+                    row = db.execute("SELECT floor FROM tv_groups WHERE floor=?", (floor_number,)).fetchone()
+                    if row:
+                        db.execute("UPDATE tv_groups SET name=? WHERE floor=?", (label, floor_number))
+                    else:
+                        db.execute("INSERT INTO tv_groups (floor, name, location) VALUES (?, ?, '')",
+                                   (floor_number, label))
     return redirect(url_for("tv.tv_admin_page"))
 
 
@@ -646,6 +659,15 @@ def tv_hierarchy_delete():
     hierarchy[level] = [item for item in items if str(item.get("value")) != value]
     config_data["hierarchy"] = hierarchy
     _save_cfg(config_data)
+    if level == "level2":
+        try:
+            floor_number = int(value)
+        except ValueError:
+            floor_number = None
+        if floor_number is not None:
+            with _db() as db:
+                db.execute("DELETE FROM tv_group_streams WHERE floor=?", (floor_number,))
+                db.execute("DELETE FROM tv_groups WHERE floor=?", (floor_number,))
     return redirect(url_for("tv.tv_admin_page"))
 
 

@@ -300,7 +300,8 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
 </script>
 
 <section class="tv-card" style="margin-top:16px">
-    <h2>Группы ТВ</h2>
+    <h2>Группы ТВ (уровень 2)</h2>
+    <p class="muted">Группы создаются в разделе «Справочник: уровни и группы» как уровень 2. Этот список — только просмотр.</p>
     <p class="muted">Группа задаёт, какие дубли видит приставка и из каких сетей ей можно подключаться.</p>
     <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_group') }}">
         <label>Номер группы<input name="floor" type="number" min="0" max="100" value="1" required></label>

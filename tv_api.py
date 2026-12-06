@@ -542,6 +542,35 @@ def tv_crash_report():
         )
     return jsonify({"ok": True})
 
+
+
+@tv_bp.post("/tv/cameras/assign")
+@auth_mod.admin_required
+def tv_assign_camera():
+    import yaml
+
+    camera_id = (request.form.get("id") or "").strip()
+    floor_raw = (request.form.get("floor") or "").strip()
+    if not camera_id or not floor_raw:
+        return redirect(url_for("tv.tv_admin_page"))
+    try:
+        floor = int(floor_raw)
+    except ValueError:
+        return redirect(url_for("tv.tv_admin_page"))
+    config_data = _cfg()
+    changed = False
+    for camera in config_data.get("cameras") or []:
+        if str(camera.get("id") or "") == camera_id:
+            camera["floor"] = floor
+            camera["shared"] = False
+            changed = True
+            break
+    if changed:
+        with open(app_dir() / "config.yaml", "w", encoding="utf-8") as handle:
+            yaml.safe_dump(config_data, handle, allow_unicode=True, sort_keys=False)
+        current_app.config["APP_CONFIG"] = config_data
+    return redirect(url_for("tv.tv_admin_page"))
+
 @tv_bp.post("/tv/groups")
 @auth_mod.admin_required
 def tv_save_group():

@@ -1,6 +1,57 @@
 {% extends "base.html" %}
 {% block title %}Android TV — VHS-Streamer{% endblock %}
 {% block content %}
+<section class="tv-card" style="margin-top:16px">
+    <h2>Группировка перетаскиванием</h2>
+    <p class="muted">Перетащите камеру из правого списка в группу слева — камера сразу попадёт в эту группу.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div>
+            <div class="muted" style="margin-bottom:6px">Группы (перетащите камеру сюда)</div>
+            {% for g in groups %}
+            <div class="drop-zone" data-floor="{{ g.floor }}"
+                 style="border:1px dashed #2a4152;border-radius:8px;padding:10px;margin-bottom:8px;min-height:48px"
+                 ondragover="event.preventDefault(); this.style.borderColor='#49c6d4'"
+                 ondragleave="this.style.borderColor='#2a4152'"
+                 ondrop="dropCamera(event, this)">
+                <b>{{ g.name or ('Группа ' ~ g.floor) }}</b>
+                <span class="muted">№{{ g.floor }} · {{ g.location or 'без помещения' }}</span>
+                <div class="muted" style="font-size:10px">камеры: {% for c in cameras %}{% if c.floor == g.floor %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</div>
+            </div>
+            {% else %}
+            <div class="muted">Групп пока нет — создайте выше.</div>
+            {% endfor %}
+        </div>
+        <div>
+            <div class="muted" style="margin-bottom:6px">Камеры в сети</div>
+            {% for c in cameras %}
+            <div draggable="true" data-id="{{ c.id }}"
+                 ondragstart="event.dataTransfer.setData('text/plain', '{{ c.id }}')"
+                 style="border:1px solid #2a4152;border-radius:8px;padding:10px;margin-bottom:8px;cursor:grab">
+                <b>{{ c.name }}</b>
+                <span class="muted">· {{ c.source }}</span>
+                <div class="muted" style="font-size:10px">сейчас: группа {{ c.floor if c.floor is not none else '—' }}{% if c.shared %} · общая{% endif %}</div>
+            </div>
+            {% else %}
+            <div class="muted">Камер не найдено.</div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<script>
+function dropCamera(event, zone) {
+    event.preventDefault();
+    zone.style.borderColor = '#2a4152';
+    var cameraId = event.dataTransfer.getData('text/plain');
+    if (!cameraId) return;
+    var form = new FormData();
+    form.append('id', cameraId);
+    form.append('floor', zone.dataset.floor);
+    fetch('/tv/cameras/assign', {method: 'POST', body: form})
+        .then(function () { window.location.reload(); });
+}
+</script>
+
 <style>
 .tv-page{max-width:1280px;margin:0 auto;padding:20px 22px 40px}
 .tv-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}

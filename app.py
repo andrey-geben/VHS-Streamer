@@ -1586,6 +1586,46 @@ if https_cfg.get("enabled"):
         logger.warning("HTTPS не запущен: %s", _tls_exc)
 
 
+# ======================================================================
+#  Смена пароля текущего пользователя (запись в config.yaml)
+# ======================================================================
+@app.route("/settings/password", methods=["GET", "POST"])
+def password_change():
+    user = (session.get("user") or {})
+    username = user.get("username")
+    if not username:
+        return redirect(url_for("login", next=request.path))
+
+    message = ""
+    error = False
+    if request.method == "POST":
+        current = request.form.get("current", "")
+        new = request.form.get("new", "")
+        repeat = request.form.get("repeat", "")
+        config_data = load_config()
+        users = ((config_data.get("security") or {}).get("users") or [])
+        record = next((u for u in users if u.get("username") == username), None)
+
+        if record is None or record.get("password") != current:
+            message, error = "Текущий пароль неверен.", True
+        elif len(new) < 8:
+            message, error = "Новый пароль должен быть не короче 8 символов.", True
+        elif new != repeat:
+            message, error = "Пароли не совпадают.", True
+        elif new == current:
+            message, error = "Новый пароль совпадает с текущим.", True
+        else:
+            record["password"] = new
+            import yaml
+
+            with open(CONFIG_PATH, "w", encoding="utf-8") as handle:
+                yaml.safe_dump(config_data, handle, allow_unicode=True, sort_keys=False)
+            app.config["APP_CONFIG"] = config_data
+            logger.info("Пароль изменён: %s", username)
+            message = "Пароль изменён."
+
+    return render_template("password.html", message=message, error=error)
+
 if __name__ == "__main__":
     # ---- MJPEG-дублирование ----
     duplicator = None

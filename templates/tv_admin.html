@@ -170,4 +170,25 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
     </form>
     {% endfor %}
 </section>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Журнал устройств</h2>
+    <table class="tv-table">
+        <thead><tr><th>Приставка</th><th>Квартира</th><th>Группа</th><th>IP</th><th>Создана</th><th></th></tr></thead>
+        <tbody>
+        {% for d in devices %}
+            <tr>
+                <td>{{ d.name }}</td>
+                <td>{{ d.apartment }}</td>
+                <td>{{ d.floor }}</td>
+                <td>{{ d.ip or '—' }}</td>
+                <td>{{ d.created_at }}</td>
+                <td>{% if not d.revoked %}<button class="ghost" type="button" data-revoke-device="{{ d.id }}">Отозвать</button>{% endif %}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="6" class="muted">Устройств пока нет</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
 {% endblock %}

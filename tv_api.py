@@ -166,6 +166,38 @@ def _stream_urls(stream: dict | None) -> dict:
     }
 
 
+
+
+def _group_networks(floor: int) -> list:
+    import ipaddress
+
+    with _db() as db:
+        row = db.execute("SELECT networks FROM tv_groups WHERE floor=?", (floor,)).fetchone()
+    raw = (row["networks"] if row else "") or ""
+    result = []
+    for part in raw.replace(";", ",").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            result.append(ipaddress.ip_network(part, strict=False))
+        except ValueError:
+            continue
+    return result
+
+
+def _group_allows_ip(floor: int, ip_value: str) -> bool:
+    import ipaddress
+
+    networks = _group_networks(floor)
+    if not networks:
+        return True
+    try:
+        address = ipaddress.ip_address(ip_value or "")
+    except ValueError:
+        return False
+    return any(address in network for network in networks)
+
 def _device_from_request():
     token = ""
     auth = request.headers.get("Authorization", "")
@@ -196,6 +228,8 @@ def _selected_ids(device: dict) -> list[str]:
 
 
 def _profile_payload(device: dict) -> dict:
+    if not _group_allows_ip(int(device.get("floor") or 1), request.remote_addr or ""):
+        return {"error": "network not allowed for this group", "cameras": []}
     floor_value = device.get("floor")
     floor = int(floor_value if floor_value is not None else 1)
     selected = _selected_ids(device)
@@ -472,6 +506,8 @@ def tv_pair():
             return jsonify({"error": "code expired"}), 410
         if invite["devices_used"] >= invite["max_devices"]:
             return jsonify({"error": "code already used"}), 409
+        if not _group_allows_ip(int(invite["floor"]), request.remote_addr or ""):
+            return jsonify({"error": "network not allowed for this group"}), 403
         token = secrets.token_urlsafe(32)
         db.execute(
             "INSERT INTO tv_devices (token_hash, name, apartment, floor, invite_id, created_at, ip) "

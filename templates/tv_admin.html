@@ -24,6 +24,21 @@ document.addEventListener('click', function (event) {
 </script>
 {% endblock %}
 {% block content %}
+<script>
+function filterL3(input) {
+    var list = document.getElementById('l3-list');
+    if (!list) return;
+    var level2 = (input.value || '').trim();
+    Array.from(list.options).forEach(function (option) {
+        var parent = option.dataset.level2 || '';
+        option.disabled = level2 && parent && parent !== level2;
+    });
+}
+document.querySelectorAll('input[name=floor]').forEach(function (input) {
+    input.addEventListener('input', function () { filterL3(input); });
+});
+</script>
+
 <section class="tv-card" style="margin-top:16px">
     <h2>Массовое назначение видимости</h2>
     <form class="tv-form" method="post" action="{{ url_for('tv.tv_cameras_bulk') }}">
@@ -46,6 +61,14 @@ document.addEventListener('click', function (event) {
 <section class="tv-card" style="margin-top:16px">
     <h2>Справочник: уровни и группы</h2>
     <p class="muted">Значения уровней 2 и 3 для выбора в карточках камер. Уровень 2 — этаж/крыло, уровень 3 — секция/отдел.</p>
+    <p><a class="ghost" href="{{ url_for('tv.tv_hierarchy_export') }}">Экспорт справочника (JSON)</a></p>
+    <details style="margin-bottom:8px">
+        <summary class="muted" style="cursor:pointer">Импорт справочника</summary>
+        <form method="post" action="{{ url_for('tv.tv_hierarchy_import') }}" style="margin-top:6px">
+            <textarea name="payload" rows="6" style="width:100%" placeholder='{"level2":[{"value":"4","label":"4 этаж"}],"level3":[{"value":"B","label":"Секция B","level2":"4"}]}'></textarea>
+            <button type="submit">Импортировать</button>
+        </form>
+    </details>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
         <div>
             <b>Уровень 2</b>
@@ -99,7 +122,7 @@ document.addEventListener('click', function (event) {
 </section>
 
 <datalist id="l2-list">{% for item in hierarchy.level2 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</datalist>
-<datalist id="l3-list">{% for item in hierarchy.level3 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</datalist>
+<datalist id="l3-list">{% for item in hierarchy.level3 %}<option value="{{ item.value }}" data-level2="{{ item.level2 or '' }}">{{ item.label }}</option>{% endfor %}</datalist>
 
 <section class="tv-card" style="margin-top:16px">
     <h2>Группировка перетаскиванием</h2>
@@ -129,7 +152,7 @@ document.addEventListener('click', function (event) {
                  style="border:1px solid #2a4152;border-radius:8px;padding:10px;margin-bottom:8px;cursor:grab">
                 <b>{{ c.name }}</b>
                 <span class="muted">· {{ c.source }}</span>
-                <div class="muted" style="font-size:10px">сейчас: группа {{ c.floor if c.floor is not none else '—' }}{% if c.shared %} · общая{% endif %}</div>
+                <div class="muted" style="font-size:10px">видимость: {% if (c.scope or (1 if c.shared else 2))|int == 1 %}весь объект{% elif c.level3 %}уровень {{ c.floor }} · {{ c.level3 }}{% else %}уровень {{ c.floor if c.floor is not none else '—' }}{% endif %}</div>
             </div>
             {% else %}
             <div class="muted">Камер не найдено.</div>

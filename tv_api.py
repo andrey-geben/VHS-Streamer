@@ -679,6 +679,40 @@ def tv_cameras_bulk():
     return redirect(url_for("tv.tv_admin_page"))
 
 
+@tv_bp.get("/tv/hierarchy/export")
+@auth_mod.admin_required
+def tv_hierarchy_export():
+    import json
+
+    response = current_app.response_class(
+        json.dumps(_hierarchy(), ensure_ascii=False, indent=2),
+        mimetype="application/json",
+    )
+    response.headers["Content-Disposition"] = "attachment; filename=hierarchy.json"
+    return response
+
+
+@tv_bp.post("/tv/hierarchy/import")
+@auth_mod.admin_required
+def tv_hierarchy_import():
+    import json
+
+    payload = (request.form.get("payload") or "").strip()
+    try:
+        data = json.loads(payload)
+    except ValueError:
+        return redirect(url_for("tv.tv_admin_page"))
+    if isinstance(data, dict):
+        config_data = _cfg()
+        hierarchy = config_data.setdefault("hierarchy", {})
+        for level in ("level2", "level3"):
+            if isinstance(data.get(level), list):
+                hierarchy[level] = data[level]
+        _save_cfg(config_data)
+    return redirect(url_for("tv.tv_admin_page"))
+
+
+
 @tv_bp.post("/tv/cameras/assign")
 @auth_mod.admin_required
 def tv_assign_camera():

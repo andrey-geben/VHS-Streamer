@@ -204,6 +204,9 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
         <label style="display:flex;gap:8px;align-items:center">Общая камера
             <input type="checkbox" name="shared" value="1" {% if c.shared %}checked{% endif %}>
         </label>
+        <label>Домашний пресет<input name="home_preset" value="{{ (c.ptz_home_preset or '') if c.ptz_home_preset is defined else '' }}" placeholder="1"></label>
+        <label>Пресеты для круиза<input name="cruise_presets" value="{{ ((c.ptz_cruise or {}).get('presets') or [])|join(',') }}" placeholder="1,2,3"></label>
+        <label>Пауза круиза, сек<input name="cruise_dwell" type="number" min="5" value="{{ ((c.ptz_cruise or {}).get('dwell_seconds') or 20) }}"></label>
         <div class="full"><button class="btn" type="submit">Сохранить камеру</button></div>
     </form>
     {% else %}

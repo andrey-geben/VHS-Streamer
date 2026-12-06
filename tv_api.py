@@ -422,6 +422,19 @@ def tv_save_camera_meta():
         camera["name"] = (request.form.get("name") or camera.get("name") or camera_id).strip()[:80]
         camera["location"] = (request.form.get("location") or "").strip()[:40]
         camera["shared"] = bool(request.form.get("shared"))
+        home_preset = (request.form.get("home_preset") or "").strip()
+        camera["ptz_home_preset"] = home_preset
+        presets = [x.strip() for x in (request.form.get("cruise_presets") or "").split(",") if x.strip()]
+        dwell_raw = (request.form.get("cruise_dwell") or "20").strip()
+        try:
+            dwell = max(5, int(dwell_raw))
+        except ValueError:
+            dwell = 20
+        camera["ptz_cruise"] = {
+            "enabled": bool(presets),
+            "presets": presets,
+            "dwell_seconds": dwell,
+        }
         floor_value = (request.form.get("floor") or "").strip()
         if floor_value:
             try:

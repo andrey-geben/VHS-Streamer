@@ -65,6 +65,15 @@ CREATE TABLE IF NOT EXISTS tv_group_streams (
 );
 """
 
+LOCATIONS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS locations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL DEFAULT 'other',
+    note TEXT NOT NULL DEFAULT ''
+);
+"""
+
 _MAX_CAMERAS = 16
 
 
@@ -78,6 +87,11 @@ def _init():
     with _db() as db:
         db.executescript(SCHEMA)
         db.executescript(GROUPS_SCHEMA)
+        db.executescript(LOCATIONS_SCHEMA)
+        count = db.execute("SELECT COUNT(*) AS c FROM locations").fetchone()["c"]
+        if not count:
+            for name, kind in (("Подъезд", "entrance"), ("Двор", "yard"), ("Паркинг", "parking"), ("Техпомещение", "utility"), ("КПП", "checkpoint")):
+                db.execute("INSERT OR IGNORE INTO locations (name, kind) VALUES (?, ?)", (name, kind))
         columns = [row["name"] for row in db.execute("PRAGMA table_info(tv_devices)")]
         if "ip" not in columns:
             db.execute("ALTER TABLE tv_devices ADD COLUMN ip TEXT NOT NULL DEFAULT ''")
@@ -346,6 +360,7 @@ def tv_admin_page():
         groups=groups,
         group_streams=group_streams,
         all_streams=all_streams,
+        locations=_locations(),
         cameras=cameras,
         invites=invites,
         devices=devices,
@@ -408,6 +423,36 @@ def tv_save_camera_meta():
     with open(app_dir() / "config.yaml", "w", encoding="utf-8") as handle:
         yaml.safe_dump(config_data, handle, allow_unicode=True, sort_keys=False)
     current_app.config["APP_CONFIG"] = config_data
+    return redirect(url_for("tv.tv_admin_page"))
+
+
+
+def _locations() -> list[dict]:
+    with _db() as db:
+        return [dict(r) for r in db.execute("SELECT * FROM locations ORDER BY name").fetchall()]
+
+
+@tv_bp.post("/tv/locations")
+@auth_mod.admin_required
+def tv_save_location():
+    name = (request.form.get("name") or "").strip()[:60]
+    kind = (request.form.get("kind") or "other").strip()[:20]
+    note = (request.form.get("note") or "").strip()[:200]
+    if name:
+        with _db() as db:
+            db.execute(
+                "INSERT INTO locations (name, kind, note) VALUES (?, ?, ?) "
+                "ON CONFLICT(name) DO UPDATE SET kind=excluded.kind, note=excluded.note",
+                (name, kind, note),
+            )
+    return redirect(url_for("tv.tv_admin_page"))
+
+
+@tv_bp.post("/tv/locations/<int:location_id>/delete")
+@auth_mod.admin_required
+def tv_delete_location(location_id: int):
+    with _db() as db:
+        db.execute("DELETE FROM locations WHERE id=?", (location_id,))
     return redirect(url_for("tv.tv_admin_page"))
 
 @tv_bp.post("/tv/groups")

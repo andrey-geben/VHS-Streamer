@@ -164,7 +164,7 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
         <input type="hidden" name="path" value="{{ s.path }}">
         <div class="full"><b>{{ s.path }}</b> · камера {{ s.camera_id }}</div>
         <label>Название<input name="title" value="{{ s.title or '' }}" placeholder="Двор, вход"></label>
-        <label>Дислокация<input name="location" value="{{ s.location or '' }}" placeholder="подъезд 1, этаж 3"></label>
+        <label>Дислокация<select name="location"><option value="">— из камеры —</option>{% for loc in locations %}<option value="{{ loc.name }}" {% if s.location == loc.name %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}</select></label>
         <label>Группа-этаж<input name="floor" type="number" value="{{ s.floor or '' }}" placeholder="1"></label>
         <div class="full"><button class="btn" type="submit">Сохранить</button></div>
     </form>
@@ -200,7 +200,7 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
         <input type="hidden" name="id" value="{{ c.id }}">
         <div class="full"><b>{{ c.id }}</b> · {{ c.source }}</div>
         <label>Название<input name="name" value="{{ c.name or '' }}" placeholder="Вход в подъезд"></label>
-        <label>Тип / помещение<input name="location" value="{{ c.location or '' }}" placeholder="подъезд, двор, паркинг"></label>
+        <label>Тип / помещение<select name="location">{% for loc in locations %}<option value="{{ loc.name }}" {% if c.location == loc.name %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}</select></label>
         <label>Группа-этаж<input name="floor" type="number" value="{{ c.floor if c.floor is not none else '' }}" placeholder="1"></label>
         <label style="display:flex;gap:8px;align-items:center">Общая камера
             <input type="checkbox" name="shared" value="1" {% if c.shared %}checked{% endif %}>
@@ -210,5 +210,36 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
     {% else %}
     <p class="muted">Камер нет.</p>
     {% endfor %}
+</section>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Справочник помещений</h2>
+    <p class="muted">Типы помещений для камер и дублей: подъезд, двор, паркинг, техпомещение, КПП.</p>
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_location') }}">
+        <label>Название<input name="name" placeholder="Подъезд 1"></label>
+        <label>Тип<select name="kind">
+            <option value="entrance">подъезд</option>
+            <option value="yard">двор</option>
+            <option value="parking">паркинг</option>
+            <option value="utility">техпомещение</option>
+            <option value="checkpoint">КПП</option>
+            <option value="other">другое</option>
+        </select></label>
+        <label class="full">Примечание<input name="note"></label>
+        <div class="full"><button class="btn" type="submit">Добавить помещение</button></div>
+    </form>
+    <table class="tv-table">
+        <thead><tr><th>Помещение</th><th>Тип</th><th>Примечание</th><th></th></tr></thead>
+        <tbody>
+        {% for loc in locations %}
+        <tr>
+            <td>{{ loc.name }}</td>
+            <td>{{ loc.kind }}</td>
+            <td>{{ loc.note }}</td>
+            <td><form method="post" action="{{ url_for('tv.tv_delete_location', location_id=loc.id) }}"><button class="ghost" type="submit">Удалить</button></form></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
 </section>
 {% endblock %}

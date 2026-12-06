@@ -403,6 +403,12 @@ def tv_admin_page():
         s for s in (_cfg().get("streams") or []) if s.get("enabled", True)
     ]
 
+    known_levels = {str(item.get("value")) for item in _hierarchy().get("level2") or []}
+    orphans = []
+    for camera in cameras:
+        floor_value = str(camera.get("floor"))
+        if known_levels and floor_value not in known_levels:
+            orphans.append(camera)
     for device in devices:
         seen = device.get("last_seen")
         if seen:
@@ -414,6 +420,7 @@ def tv_admin_page():
     return render_template(
         "tv_admin.html",
         hierarchy=_hierarchy(),
+        orphans=orphans,
         groups=groups,
         group_streams=group_streams,
         all_streams=all_streams,
@@ -699,6 +706,41 @@ def tv_cameras_bulk():
     if changed:
         _save_cfg(config_data)
     return redirect(url_for("tv.tv_admin_page"))
+
+
+@tv_bp.post("/tv/hierarchy/generate")
+@auth_mod.admin_required
+def tv_hierarchy_generate():
+    try:
+        floors = max(1, min(100, int(request.form.get("floors") or 14)))
+    except ValueError:
+        floors = 14
+    try:
+        sections = max(0, min(10, int(request.form.get("sections") or 0)))
+    except ValueError:
+        sections = 0
+    letters = [chr(ord("A") + index) for index in range(sections)]
+    config_data = _cfg()
+    hierarchy = config_data.setdefault("hierarchy", {})
+    level2 = [{"value": str(floor), "label": f"{floor} этаж"} for floor in range(1, floors + 1)]
+    level3 = [
+        {"value": letter, "label": f"Секция {letter}", "level2": str(floor)}
+        for floor in range(1, floors + 1)
+        for letter in letters
+    ]
+    hierarchy["level2"] = level2
+    hierarchy["level3"] = level3
+    _save_cfg(config_data)
+    with _db() as db:
+        for floor in range(1, floors + 1):
+            row = db.execute("SELECT floor FROM tv_groups WHERE floor=?", (floor,)).fetchone()
+            if row:
+                db.execute("UPDATE tv_groups SET name=? WHERE floor=?", (f"{floor} этаж", floor))
+            else:
+                db.execute("INSERT INTO tv_groups (floor, name, networks, note, location) VALUES (?,?,?,?,?)",
+                           (floor, f"{floor} этаж", "", "", ""))
+    return redirect(url_for("tv.tv_admin_page", message=f"Создано уровней: {floors}, групп: {len(level3)}"))
+
 
 
 @tv_bp.get("/tv/hierarchy/export")

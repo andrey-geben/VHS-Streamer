@@ -1814,6 +1814,70 @@ def stream_diagnostics():
         })
     return render_template("stream_diagnostics.html", paths=paths, cameras=cameras)
 
+
+def _integration_key_ok() -> bool:
+    expected = str((app.config.get("APP_CONFIG") or {}).get("integration", {}).get("api_key") or "").strip()
+    if not expected:
+        return False
+    supplied = (request.headers.get("X-VHS-Key") or "").strip()
+    return secrets.compare_digest(expected, supplied)
+
+
+@app.get("/api/integration/events")
+def integration_events():
+    """События для VHS-Viewer: фильтры + версия контракта, доступ по X-VHS-Key."""
+    if not _integration_key_ok():
+        return jsonify({"error": "invalid integration key"}), 403
+    manager = app.config.get("EVENTS_MANAGER")
+    if not manager:
+        return jsonify({"api_version": 1, "events": []})
+    try:
+        since_ts = float(request.args.get("since_ts") or 0) or None
+    except ValueError:
+        since_ts = None
+    try:
+        until_ts = float(request.args.get("until_ts") or 0) or None
+    except ValueError:
+        until_ts = None
+    try:
+        limit = max(1, min(int(request.args.get("limit") or 200), 500))
+    except ValueError:
+        limit = 200
+    camera_id = (request.args.get("camera_id") or "").strip() or None
+    try:
+        events = manager.db.query(camera_id=camera_id, since_ts=since_ts, limit=limit)
+    except Exception as error:  # noqa: BLE001
+        logger.warning("integration_events: %s", error)
+        events = []
+    if until_ts:
+        events = [event for event in events if float(event.get("ts") or 0) <= until_ts]
+    return jsonify({"api_version": 1, "count": len(events), "events": events})
+
+
+@app.get("/api/integration/snapshot/<camera_id>")
+def integration_snapshot(camera_id):
+    """Кадр с камеры по запросу Viewer (JPEG), доступ по X-VHS-Key."""
+    if not _integration_key_ok():
+        return jsonify({"error": "invalid integration key"}), 403
+    import cv2
+
+    config_data = app.config.get("APP_CONFIG") or {}
+    camera = next((c for c in config_data.get("cameras") or [] if str(c.get("id")) == str(camera_id)), None)
+    if not camera:
+        return jsonify({"error": "camera not found"}), 404
+    capture = cv2.VideoCapture("rtsp://127.0.0.1:8554/__raw_%s" % camera_id)
+    try:
+        ok, frame = capture.read()
+    finally:
+        capture.release()
+    if not ok or frame is None:
+        return jsonify({"error": "frame unavailable"}), 503
+    ok, buffer = cv2.imencode(".jpg", frame)
+    if not ok:
+        return jsonify({"error": "encode failed"}), 500
+    return Response(buffer.tobytes(), mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
 if __name__ == "__main__":
     # ---- MJPEG-дублирование ----
     duplicator = None

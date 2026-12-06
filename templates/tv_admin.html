@@ -24,6 +24,16 @@ document.addEventListener('click', function (event) {
 </script>
 {% endblock %}
 {% block content %}
+{% if orphans %}
+<section class="tv-card" style="margin-top:16px;border-color:#8a5a2a">
+    <h2>Внимание: камеры вне справочника ({{ orphans|length }})</h2>
+    <p class="muted">Уровень 2 этих камер отсутствует в справочнике — жители их не увидят. Назначьте уровень заново.</p>
+    <ul>
+        {% for c in orphans %}<li><b>{{ c.id }}</b> · {{ c.name }} — уровень {{ c.floor }}</li>{% endfor %}
+    </ul>
+</section>
+{% endif %}
+
 <script>
 function filterL3(input) {
     var list = document.getElementById('l3-list');
@@ -60,7 +70,13 @@ document.querySelectorAll('input[name=floor]').forEach(function (input) {
 
 <section class="tv-card" style="margin-top:16px">
     <h2>Справочник: уровни и группы</h2>
-    <p class="muted">Значения уровней 2 и 3 для выбора в карточках камер. Уровень 2 — этаж/крыло, уровень 3 — секция/отдел.</p>
+    
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_hierarchy_generate') }}" style="margin:8px 0">
+        <label>Этажей<input name="floors" type="number" value="14" min="1" max="100"></label>
+        <label>Секций на этаже<input name="sections" type="number" value="3" min="0" max="10"></label>
+        <button type="submit" onclick="return confirm('Пересоздать справочник уровней? Текущие значения будут заменены.')">Сгенерировать уровни</button>
+    </form>
+<p class="muted">Значения уровней 2 и 3 для выбора в карточках камер. Уровень 2 — этаж/крыло, уровень 3 — секция/отдел.</p>
     <p><a class="ghost" href="{{ url_for('tv.tv_hierarchy_export') }}">Экспорт справочника (JSON)</a></p>
     <details style="margin-bottom:8px">
         <summary class="muted" style="cursor:pointer">Импорт справочника</summary>
@@ -147,7 +163,7 @@ document.querySelectorAll('input[name=floor]').forEach(function (input) {
         <div>
             <div class="muted" style="margin-bottom:6px">Камеры в сети</div>
             {% for c in cameras %}
-            <div draggable="true" data-id="{{ c.id }}"
+            <div draggable="true" data-id="{{ c.id }}" data-level3="{{ c.level3 or '' }}" data-name="{{ c.name }}"
                  ondragstart="event.dataTransfer.setData('text/plain', '{{ c.id }}')"
                  style="border:1px solid #2a4152;border-radius:8px;padding:10px;margin-bottom:8px;cursor:grab">
                 <b>{{ c.name }}</b>
@@ -167,6 +183,9 @@ function dropCamera(event, zone) {
     zone.style.borderColor = '#2a4152';
     var cameraId = event.dataTransfer.getData('text/plain');
     if (!cameraId) return;
+    var card = document.querySelector('[draggable="true"][data-id="' + cameraId + '"]');
+    var level3 = card ? (card.dataset.level3 || '') : '';
+    if (level3 && !confirm('Камера «' + (card.dataset.name || cameraId) + '» ограничена группой ' + level3 + '. Перепривязать её к другой группе?')) return;
     var form = new FormData();
     form.append('id', cameraId);
     form.append('floor', zone.dataset.floor);

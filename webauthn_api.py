@@ -77,7 +77,6 @@ def webauthn_register_options():
         user_id=username.encode("utf-8"),
         user_name=username,
         exclude_credentials=existing,
-        user_verification=UserVerificationRequirement.PREFERRED,
     )
     session["wa_challenge"] = bytes_to_base64url(options.challenge)
     return options_to_json(options), 200, {"Content-Type": "application/json"}

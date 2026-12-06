@@ -1519,6 +1519,12 @@ if __name__ == "__main__":
         logger.info("ONVIF-прокси выключен")
     # ---- Запуск и корректное завершение ----
     try:
+        import tv_discovery
+
+        tv_discovery.start(int(port))
+    except Exception as _exc:  # noqa: BLE001
+        logger.warning("TV discovery не запущен: %s", _exc)
+    try:
         app.run(host=host, port=port, threaded=True, debug=False)
     finally:
         logger.info("Останавливаю компоненты...")
@@ -1572,3 +1578,4 @@ if __name__ == "__main__":
             logger.exception("Ошибка зачистки процессов при остановке")
 
         logger.info("Сервер остановлен")
+

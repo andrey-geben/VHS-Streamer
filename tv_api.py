@@ -122,7 +122,8 @@ def _stream_urls(stream: dict | None) -> dict:
     if not stream:
         return {"webrtc_url": "", "hls_url": ""}
     host = (request.host or "127.0.0.1").split(":")[0]
-    path = str(stream.get("path") or "").rstrip("/")
+    raw_path = str(stream.get("path") or "").strip().strip("/")
+    path = f"/{raw_path}" if raw_path else ""
     # WHEP/WebRTC for LAN/legacy clients; Caddy will replace host+port later.
     token = auth_mod.create_mtx_token("admin")
     auth = f"admin:{token}@"
@@ -484,3 +485,21 @@ def tv_media_auth():
     if any(path.startswith(p + "/") or path == p for p in allowed_paths):
         return "", 200
     return "", 403
+
+
+@tv_bp.get("/api/tv/app/version")
+def tv_app_version():
+    """Версия ТВ-приложения и ссылка на APK для автообновления."""
+    from pathlib import Path
+
+    version = "0.1.2"
+    cfg = _cfg().get("tv") or {}
+    if isinstance(cfg, dict) and cfg.get("app_version"):
+        version = str(cfg["app_version"])
+    has_apk = (Path(app_dir()) / "VHS-TV.apk").exists()
+    return jsonify({
+        "version": version,
+        "url": url_for("tv.tv_download", _external=True),
+        "size": (Path(app_dir()) / "VHS-TV.apk").stat().st_size if has_apk else 0,
+        "available": has_apk,
+    })

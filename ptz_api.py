@@ -12,6 +12,7 @@ import onvif_client as onvif
 ptz_bp = Blueprint("ptz", __name__)
 log = logging.getLogger("security")
 _profile_cache: dict[str, tuple[str, dict]] = {}
+_cruises: dict[str, object] = {}
 
 
 def _cfg():
@@ -179,4 +180,54 @@ def ptz_set_preset(camera_id, preset):
         onvif.ptz_set_preset(_endpoint(camera), user, password, _profile(camera), str(preset), name)
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
+    return jsonify({"ok": True})
+
+
+@ptz_bp.post("/api/ptz/<camera_id>/cruise/start")
+def ptz_cruise_start(camera_id):
+    import threading
+    import time as _time
+
+    camera, error = _guard(camera_id)
+    if error:
+        return error
+    config = camera.get("ptz_cruise") or {}
+    presets = [str(x) for x in (config.get("presets") or [])]
+    dwell = max(5, int(config.get("dwell_seconds") or 20))
+    if not presets:
+        return jsonify({"error": "круиз не настроен (нет пресетов)"}), 400
+    if camera_id in _cruises:
+        return jsonify({"ok": True, "already": True})
+    user, password = _creds(camera)
+    endpoint = _endpoint(camera)
+    profile = _profile(camera)
+    stop_event = threading.Event()
+
+    def _loop():
+        index = 0
+        while not stop_event.is_set():
+            preset = presets[index % len(presets)]
+            try:
+                onvif.ptz_goto_preset(endpoint, user, password, profile, preset)
+            except Exception:  # noqa: BLE001
+                pass
+            index += 1
+            stop_event.wait(dwell)
+        try:
+            onvif.ptz_home(endpoint, user, password, profile)
+        except Exception:  # noqa: BLE001
+            pass
+
+    thread = threading.Thread(target=_loop, daemon=True, name=f"cruise-{camera_id}")
+    _cruises[camera_id] = stop_event
+    thread.start()
+    log.info("PTZ cruise start camera=%s user=%s", camera_id, (auth_mod.get_current_user() or {}).get("username"))
+    return jsonify({"ok": True, "presets": presets, "dwell": dwell})
+
+
+@ptz_bp.post("/api/ptz/<camera_id>/cruise/stop")
+def ptz_cruise_stop(camera_id):
+    event = _cruises.pop(camera_id, None)
+    if event:
+        event.set()
     return jsonify({"ok": True})

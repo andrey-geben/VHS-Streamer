@@ -44,6 +44,8 @@ dialog h2{margin:0 0 10px;color:#49c6d4}
                 <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',0,-1)">▼</button>
                 <button class="mosaic-btn" onclick="ptzHome('{{ stream.camera_id }}')">Домой</button>
                 <button class="mosaic-btn" onclick="loadPresets('{{ stream.camera_id }}')">Пресеты</button>
+                <button class="mosaic-btn" onclick="cruise('{{ stream.camera_id }}', true)">Круиз</button>
+                <button class="mosaic-btn" onclick="cruise('{{ stream.camera_id }}', false)">Стоп</button>
                 <select class="mosaic-btn" id="presets-{{ stream.camera_id }}" onchange="gotoPreset('{{ stream.camera_id }}', this.value)"><option>—</option></select>
             </div>
             <div class="cam-overlay">
@@ -97,6 +99,10 @@ function loadPresets(camera) {
             select.appendChild(option);
         });
     }).catch(function () { alert('Пресеты недоступны'); });
+}
+function cruise(camera, start) {
+    fetch('/api/ptz/' + camera + '/cruise/' + (start ? 'start' : 'stop'), {method: 'POST'})
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok) { alert(d.error || 'Круиз недоступен'); } }); });
 }
 function gotoPreset(camera, preset) {
     if (!preset) return;

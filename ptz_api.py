@@ -105,6 +105,7 @@ def ptz_move(camera_id):
             pan=float(payload.get("x") or 0),
             tilt=float(payload.get("y") or 0),
             zoom=float(payload.get("zoom") or 0),
+            duration=float(payload.get("duration") or 0.5),
         )
         if not result:
             return jsonify({"error": "камера отклонила команду PTZ"}), 502

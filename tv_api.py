@@ -510,6 +510,20 @@ def tv_rename_location(location_id: int):
         current_app.config["APP_CONFIG"] = config_data
     return redirect(url_for("tv.tv_admin_page"))
 
+
+
+@tv_bp.get("/tv/player")
+def tv_player():
+    """Мини-плеер WHEP для Android TV (открывается в WebView)."""
+    from security import is_local_client
+
+    if not is_local_client():
+        return "forbidden", 403
+    stream_path = str(request.args.get("path") or "").strip()
+    host = (request.host or "").split(":")[0]
+    return render_template("tv_player.html", path=stream_path, host=host,
+                           audio=str(request.args.get("audio") or "") == "1")
+
 @tv_bp.post("/tv/groups")
 @auth_mod.admin_required
 def tv_save_group():
@@ -762,7 +776,7 @@ def tv_app_version():
     """Версия ТВ-приложения и ссылка на APK для автообновления."""
     from pathlib import Path
 
-    version = "0.1.4"
+    version = "0.1.5"
     cfg = _cfg().get("tv") or {}
     if isinstance(cfg, dict) and cfg.get("app_version"):
         version = str(cfg["app_version"])

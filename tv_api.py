@@ -526,6 +526,22 @@ def tv_player():
     return render_template("tv_player.html", path=stream_path, host=host,
                            audio=str(request.args.get("audio") or "") == "1")
 
+
+
+@tv_bp.post("/api/tv/crash")
+def tv_crash_report():
+    data = request.get_json(silent=True) or {}
+    stack = str(data.get("stack") or "")[:8000]
+    token = str(data.get("token") or "")
+    log_path = app_dir() / "logs" / "tv_crashes.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(log_path, "a", encoding="utf-8") as handle:
+        handle.write(
+            "\n=== %s ip=%s token=%s ===\n%s\n"
+            % (time.strftime("%Y-%m-%d %H:%M:%S"), request.remote_addr, token[:12], stack)
+        )
+    return jsonify({"ok": True})
+
 @tv_bp.post("/tv/groups")
 @auth_mod.admin_required
 def tv_save_group():
@@ -778,7 +794,7 @@ def tv_app_version():
     """Версия ТВ-приложения и ссылка на APK для автообновления."""
     from pathlib import Path
 
-    version = "0.1.7"
+    version = "0.1.8"
     cfg = _cfg().get("tv") or {}
     if isinstance(cfg, dict) and cfg.get("app_version"):
         version = str(cfg["app_version"])

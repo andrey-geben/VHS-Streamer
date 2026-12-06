@@ -16,29 +16,25 @@
 .cam-name{font-size:12px;color:#dceff5;font-weight:600}
 .cam-loc{font-size:10px;color:#8ba6b2}
 .cam-ptz-btn{position:absolute;right:8px;top:8px;z-index:3;width:30px;height:30px;border-radius:6px;border:1px solid #2a4152;background:rgba(5,13,19,.75);color:#9fc3cf;font-size:14px;line-height:1;cursor:pointer}
-.cam-ptz-btn:hover{border-color:#49c6d4;color:#fff}
 
 dialog{border:1px solid #2a4152;border-radius:12px;background:#0d1b25;color:#dceff5;max-width:1180px;width:96vw;padding:0;overflow:hidden}
 dialog::backdrop{background:rgba(3,9,13,.8)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #1c2b37}
 .modal-title{font-size:14px;font-weight:600}
-.modal-body{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:12px;padding:12px;align-items:start}
-@media (max-width:820px){.modal-body{grid-template-columns:1fr}}
-.modal-video{width:100%;height:100%;max-height:70vh;object-fit:contain;background:#000;border-radius:8px}
-.ptz-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.ptz-panel{display:flex;flex-direction:column;justify-content:flex-start;gap:10px;width:100%}
-.ptz-grid,.ptz-zoom,.ptz-row{width:100%}
-.ptz-row{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
-.ptz-row button,.ptz-row select{width:100%;box-sizing:border-box;height:44px;background:#0c1b25;border:1px solid #2a4152;color:#9fc3cf;border-radius:8px;font-size:12px;padding:0 8px}
-.ptz-b{background:#0c1b25;border:1px solid #2a4152;color:#dceff5;border-radius:8px;width:100%;box-sizing:border-box;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;line-height:1;padding:0}
+.modal-body{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:12px;padding:12px;align-items:start}
+.modal-video{width:100%;max-height:72vh;object-fit:contain;background:#000;border-radius:8px;display:block}
+
+.ptz-panel{display:flex;flex-direction:column;gap:8px;width:100%}
+.ptz-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}
+.ptz-b{width:100%;box-sizing:border-box;background:#0c1b25;border:1px solid #2a4152;color:#dceff5;border-radius:8px;height:64px;display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;line-height:1;padding:0}
 .ptz-b:hover{border-color:#49c6d4}
 .ptz-home{color:#e5c76b}
-.ptz-zoom{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.ptz-zoom .ptz-b{width:100%}
-.ptz-zoom .ptz-b{aspect-ratio:auto;height:56px;font-size:24px}
-.ptz-extra{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-dialog h2{margin:0;font-size:16px}
+.ptz-zoom{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.ptz-zoom .ptz-b{height:54px;font-size:26px}
+.ptz-row{display:block;width:100%}
+.ptz-row button,.ptz-row select{display:block;width:100%;box-sizing:border-box;height:44px;margin-top:6px;background:#0c1b25;border:1px solid #2a4152;color:#9fc3cf;border-radius:8px;font-size:12px;padding:0 10px}
 dialog .features{margin:0;padding-left:18px;color:#b9d3dc;font-size:13px}
+dialog h2{margin:0;font-size:16px}
 </style>
 
 <div class="streamer-mosaic">
@@ -79,13 +75,13 @@ dialog .features{margin:0;padding-left:18px;color:#b9d3dc;font-size:13px}
             <div class="mosaic-kicker">Камера</div>
             <div class="modal-title" id="ptz-title">—</div>
         </div>
-        <div class="modal-controls" style="display:flex;gap:6px">
+        <div style="display:flex;gap:6px">
             <button class="mosaic-btn" type="button" onclick="fullscreenModal()" title="На весь экран">⛶</button>
             <button class="mosaic-btn" type="button" onclick="closePtz()">✕</button>
         </div>
     </div>
     <div class="modal-body">
-        <video class="modal-video" id="ptz-video" controls muted autoplay playsinline></video>
+        <video class="modal-video" id="ptz-video" controls autoplay playsinline></video>
         <div class="ptz-panel">
             <div class="ptz-grid">
                 <button type="button" class="ptz-b" data-dir="nw">↖</button>
@@ -99,14 +95,12 @@ dialog .features{margin:0;padding-left:18px;color:#b9d3dc;font-size:13px}
                 <button type="button" class="ptz-b" data-dir="se">↘</button>
             </div>
             <div class="ptz-zoom">
-                <button type="button" class="ptz-b" data-zoom="1" title="Приблизить">＋</button>
-                <button type="button" class="ptz-b" data-zoom="-1" title="Отдалить">−</button>
+                <button type="button" class="ptz-b" data-zoom="1">＋</button>
+                <button type="button" class="ptz-b" data-zoom="-1">−</button>
             </div>
             <div class="ptz-row">
                 <button type="button" onclick="loadPresets()">Пресеты</button>
                 <select id="presets-select" onchange="gotoPreset(this.value)"><option value="">—</option></select>
-            </div>
-            <div class="ptz-row">
                 <button type="button" onclick="cruise(true)">Круиз</button>
                 <button type="button" onclick="cruise(false)">Стоп</button>
             </div>
@@ -119,11 +113,11 @@ dialog .features{margin:0;padding-left:18px;color:#b9d3dc;font-size:13px}
         <button class="mosaic-btn" type="button" onclick="document.getElementById('why').close()">✕</button></div>
     <div style="padding:14px">
         <ul class="features">
-            <li><b>Оригинал</b> (raw) — один входящий поток с камеры, его видит только сервер и веб-мозаика администратора.</li>
-            <li><b>Дубли</b> — перекодированные потоки для приставок и операторов; один дубль можно открыть много раз без повторного подключения к камере.</li>
-            <li>Каждый переход в «администратора» открывает лишние подключения к камере и увеличивает нагрузку. Выдавайте admin только тем, кому нужны настройки.</li>
-            <li>Если у камеры уже есть другое подключение (NVR, телефон), входящий поток может ухудшаться — это ограничение камеры, а не сервера.</li>
-            <li>Название и дислокация берутся из настроек: <code>/tv → «Дубли: название и дислокация»</code>.</li>
+            <li><b>Оригинал</b> (raw) — один входящий поток с камеры, его видит только сервер и мозаика администратора.</li>
+            <li><b>Дубли</b> — перекодированные потоки для приставок и операторов; один дубль можно открывать много раз.</li>
+            <li>Выдавайте admin только тем, кому нужны настройки: каждый админ — лишние подключения к камере.</li>
+            <li>Если камера отдаёт поток кому-то ещё (NVR, телефон), входящее видео может ухудшаться — это ограничение камеры.</li>
+            <li>Название и дислокация: <code>/tv → «Дубли: название и дислокация»</code>.</li>
         </ul>
     </div>
 </dialog>
@@ -133,19 +127,36 @@ dialog .features{margin:0;padding-left:18px;color:#b9d3dc;font-size:13px}
 var PTZ_DIRS = {nw:[-1,1], n:[0,1], ne:[1,1], w:[-1,0], e:[1,0], sw:[-1,-1], s:[0,-1], se:[1,-1]};
 var currentCamera = '';
 var modalHls = null;
+var tilePlayers = [];
 
-document.querySelectorAll('.op-player').forEach(function (video) {
-    var src = video.dataset.src;
-    if (window.Hls && Hls.isSupported()) {
-        var hls = new Hls();
-        hls.loadSource(src);
-        hls.attachMedia(video);
-    } else {
-        video.src = src;
-    }
-});
+function startTiles() {
+    stopTiles();
+    document.querySelectorAll('.op-player').forEach(function (video) {
+        var src = video.dataset.src;
+        video.muted = true;
+        if (window.Hls && Hls.isSupported()) {
+            var hls = new Hls();
+            hls.loadSource(src);
+            hls.attachMedia(video);
+            tilePlayers.push({video: video, hls: hls});
+        } else {
+            video.src = src;
+            tilePlayers.push({video: video, hls: null});
+        }
+    });
+}
+
+function stopTiles() {
+    tilePlayers.forEach(function (item) {
+        try { item.video.muted = true; item.video.pause(); } catch (e) {}
+        if (item.hls) { try { item.hls.destroy(); } catch (e) {} }
+        try { item.video.removeAttribute('src'); } catch (e) {}
+    });
+    tilePlayers = [];
+}
 
 function openPtz(card) {
+    stopTiles();
     currentCamera = card.dataset.camera;
     document.getElementById('ptz-title').textContent = card.dataset.title || currentCamera;
     var modal = document.getElementById('ptz-modal');
@@ -166,12 +177,12 @@ function closePtz() {
     var modal = document.getElementById('ptz-modal');
     if (modalHls) { modalHls.destroy(); modalHls = null; }
     modal.close();
+    startTiles();
 }
 
 function fullscreenModal() {
     var modal = document.getElementById('ptz-modal');
     if (modal.requestFullscreen) { modal.requestFullscreen(); }
-    else if (modal.webkitRequestFullscreen) { modal.webkitRequestFullscreen(); }
 }
 
 document.querySelectorAll('#ptz-modal .ptz-b').forEach(function (button) {
@@ -222,5 +233,7 @@ function cruise(start) {
     fetch('/api/ptz/' + currentCamera + '/cruise/' + (start ? 'start' : 'stop'), {method: 'POST'})
         .then(function (r) { return r.json().then(function (d) { if (!r.ok) { alert(d.error || 'Круиз недоступен'); } }); });
 }
+
+startTiles();
 </script>
 {% endblock %}

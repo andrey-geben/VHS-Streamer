@@ -62,6 +62,7 @@ dialog h2{margin:0;font-size:16px}
         <div class="cam-card" data-camera="{{ stream.camera_id }}"
              data-title="{{ stream.title or stream.camera_id }}"
              data-src="{{ url_for('tv.tv_hls_proxy', subpath=stream.path ~ '/index.m3u8') }}"
+             data-path="{{ stream.path }}"
              onclick="if (!event.target.closest('.cam-ptz-btn')) openPtz(this)">
             <video class="cam-preview op-player" data-src="{{ url_for('tv.tv_hls_proxy', subpath=stream.path ~ '/index.m3u8') }}"
                    controls muted autoplay playsinline></video>
@@ -136,6 +137,7 @@ dialog h2{margin:0;font-size:16px}
 var PTZ_DIRS = {nw:[-1,1], n:[0,1], ne:[1,1], w:[-1,0], e:[1,0], sw:[-1,-1], s:[0,-1], se:[1,-1]};
 var currentCamera = '';
 var modalHls = null;
+var whepPc = null;
 var tilePlayers = [];
 
 function startTiles() {
@@ -169,22 +171,54 @@ function openPtz(card) {
     currentCamera = card.dataset.camera;
     document.getElementById('ptz-title').textContent = card.dataset.title || currentCamera;
     var modal = document.getElementById('ptz-modal');
-    var video = document.getElementById('ptz-video');
-    if (modalHls) { modalHls.destroy(); modalHls = null; }
-    video.removeAttribute('src');
-    if (window.Hls && Hls.isSupported()) {
-        modalHls = new Hls();
-        modalHls.loadSource(card.dataset.src);
-        modalHls.attachMedia(video);
-    } else {
-        video.src = card.dataset.src;
-    }
     modal.showModal();
+    startWhep(document.getElementById('ptz-video'), card.dataset.path);
+}
+
+function startWhep(video, streamPath) {
+    closeWhep();
+    var host = location.hostname;
+    var pc = new RTCPeerConnection({iceServers: []});
+    var remoteStream = new MediaStream();
+    video.srcObject = remoteStream;
+    pc.ontrack = function (event) { remoteStream.addTrack(event.track); };
+    pc.addTransceiver('video', {direction: 'recvonly'});
+    pc.addTransceiver('audio', {direction: 'recvonly'});
+    pc.createOffer().then(function (offer) {
+        return pc.setLocalDescription(offer);
+    }).then(function () {
+        return new Promise(function (resolve) {
+            if (pc.iceGatheringState === 'complete') { resolve(); return; }
+            pc.onicegatheringstatechange = function () {
+                if (pc.iceGatheringState === 'complete') { resolve(); }
+            };
+        });
+    }).then(function () {
+        return fetch('http://' + host + ':8889/' + String(streamPath).replace(/^\/+/, '') + '/whep', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/sdp'},
+            body: pc.localDescription.sdp
+        });
+    }).then(function (response) {
+        if (!response.ok) { throw new Error('WHEP ' + response.status); }
+        return response.text();
+    }).then(function (answer) {
+        return pc.setRemoteDescription({type: 'answer', sdp: answer});
+    }).catch(function (error) {
+        alert('WebRTC недоступен: ' + error.message);
+    });
+    whepPc = pc;
+}
+
+function closeWhep() {
+    if (whepPc) { try { whepPc.close(); } catch (e) {} whepPc = null; }
 }
 
 function closePtz() {
+    closeWhep();
     var modal = document.getElementById('ptz-modal');
-    if (modalHls) { modalHls.destroy(); modalHls = null; }
+    var video = document.getElementById('ptz-video');
+    video.srcObject = null;
     modal.close();
     startTiles();
 }

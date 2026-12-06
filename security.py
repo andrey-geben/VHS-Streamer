@@ -103,7 +103,6 @@ def install(app, mode: str = "lan") -> None:
         response.headers.setdefault(
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
-        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         if response.mimetype == "text/html":
             response.headers["Cache-Control"] = "no-store, max-age=0"
         if request.is_secure:

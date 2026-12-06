@@ -15,7 +15,7 @@
                  ondrop="dropCamera(event, this)">
                 <b>{{ g.name or ('Группа ' ~ g.floor) }}</b>
                 <span class="muted">№{{ g.floor }} · {{ g.location or 'без помещения' }}</span>
-                <div class="muted" style="font-size:10px">камеры: {% for c in cameras %}{% if c.floor == g.floor %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</div>
+                <div class="muted" style="font-size:10px">камеры: {% for c in cameras %}{% if c.floor == g.floor %}{{ c.name }}{% if not loop.last %}, {% endif %}{% endif %}{% endfor %}</div>
             </div>
             {% else %}
             <div class="muted">Групп пока нет — создайте выше.</div>

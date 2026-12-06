@@ -97,12 +97,16 @@ def ptz_move(camera_id):
     payload = request.get_json(silent=True) or {}
     user, password = _creds(camera)
     try:
-        onvif.ptz_move(
+        if not _profile(camera):
+            return jsonify({"error": "камера не поддерживает PTZ (нет профиля ONVIF)"}), 501
+        result = onvif.ptz_move(
             _endpoint(camera), user, password, _profile(camera),
             pan=float(payload.get("x") or 0),
             tilt=float(payload.get("y") or 0),
             zoom=float(payload.get("zoom") or 0),
         )
+        if not result:
+            return jsonify({"error": "камера отклонила команду PTZ"}), 502
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
     log.info("PTZ move camera=%s user=%s", camera_id, (auth_mod.get_current_user() or {}).get("username"))
@@ -129,7 +133,10 @@ def ptz_home(camera_id):
         return error
     user, password = _creds(camera)
     try:
-        onvif.ptz_home(_endpoint(camera), user, password, _profile(camera))
+        if not _profile(camera):
+            return jsonify({"error": "камера не поддерживает PTZ"}), 501
+        if not onvif.ptz_home(_endpoint(camera), user, password, _profile(camera)):
+            return jsonify({"error": "камера отклонила команду"}), 502
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
     log.info("PTZ home camera=%s user=%s", camera_id, (auth_mod.get_current_user() or {}).get("username"))

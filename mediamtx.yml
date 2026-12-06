@@ -116,12 +116,12 @@ hlsAllowOrigins:
 hlsTrustedProxies: []
 hlsAlwaysRemux: false
 hlsVariant: mpegts
-hlsSegmentCount: 5
+hlsSegmentCount: 7
 hlsSegmentDuration: 1s
 hlsPartDuration: 200ms
 hlsSegmentMaxSize: 50M
 hlsDirectory: ''
-hlsMuxerCloseAfter: 60s
+hlsMuxerCloseAfter: 0s
 hlsCDNSecret: ''
 webrtc: true
 webrtcAddress: :8889
@@ -248,4 +248,18 @@ pathDefaults:
   runOnUnread: null
   runOnRecordSegmentCreate: null
   runOnRecordSegmentComplete: null
-paths: {}
+paths:
+  __raw_1:
+    source: rtsp://andrew:michel73@192.168.1.87/Streaming/Channels/101
+    sourceOnDemand: true
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  1_s1:
+    source: publisher
+    runOnInit: '"C:/Users/user/Documents/deepseek-harness/default-workspace/VHS-Streamer/bin/ffmpeg.exe"
+      -nostdin -loglevel warning -rtsp_transport tcp -i rtsp://127.0.0.1:8554/__raw_1
+      -vf "scale=960:540,fps=12" -c:v libx264 -preset ultrafast -tune zerolatency
+      -profile:v baseline -pix_fmt yuv420p -b:v 1000k -maxrate 1000k -bufsize 2M -g
+      25 -bf 0 -c:a aac -ar 44100 -ac 1 -f rtsp -rtsp_transport tcp -pkt_size 800
+      -muxdelay 0 -muxpreload 0 -bsf:v h264_mp4toannexb rtsp://127.0.0.1:8554/1_s1'
+    runOnInitRestart: true

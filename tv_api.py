@@ -98,6 +98,11 @@ def _init():
             db.execute("ALTER TABLE tv_groups ADD COLUMN location TEXT NOT NULL DEFAULT ''")
         if "ip" not in columns:
             db.execute("ALTER TABLE tv_devices ADD COLUMN ip TEXT NOT NULL DEFAULT ''")
+        if "section" not in columns:
+            db.execute("ALTER TABLE tv_devices ADD COLUMN section TEXT NOT NULL DEFAULT ''")
+        invite_columns = [row["name"] for row in db.execute("PRAGMA table_info(tv_invites)")]
+        if "section" not in invite_columns:
+            db.execute("ALTER TABLE tv_invites ADD COLUMN section TEXT NOT NULL DEFAULT ''")
 
 
 _init()
@@ -176,7 +181,7 @@ def _allowed_cameras(floor: int, section: str = "") -> list[dict]:
         if not camera_id:
             continue
         paths = {str(s.get("path") or "").strip("/") for s in streams.get(camera_id, [])}
-        allowed = _camera_allowed(camera, floor)
+        allowed = _camera_allowed(camera, floor, section)
         if not allowed and group_location and str(camera.get("location") or "") == group_location:
             allowed = True
         if not allowed and mapped and (paths & mapped):
@@ -281,7 +286,7 @@ def _profile_payload(device: dict) -> dict:
     floor = int(floor_value if floor_value is not None else 1)
     selected = _selected_ids(device)
     cameras = []
-    for camera in _allowed_cameras(floor):
+    for camera in _allowed_cameras(floor, str(device.get("section") or "")):
         if not camera["has_stream"]:
             continue
         streams = _cfg().get("streams", []) or []

@@ -41,7 +41,10 @@ def too_many_failures() -> bool:
     attempts = _failures[ip]
     while attempts and attempts[0] < now - FAIL_WINDOW:
         attempts.popleft()
-    return len(attempts) >= FAIL_LIMIT
+    blocked = len(attempts) >= FAIL_LIMIT
+    if blocked and len(attempts) == FAIL_LIMIT:
+        log.warning("SECURITY lockout ip=%s (%s попыток)", ip, FAIL_LIMIT)
+    return blocked
 
 
 def note_failure(username: str = "") -> None:

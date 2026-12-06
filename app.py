@@ -77,6 +77,20 @@ logging.basicConfig(
 )
 logger = logging.getLogger("vhs-streamer")
 
+# --- Отдельный журнал безопасности ---
+SECURITY_LOG = LOG_DIR / "security.log"
+_sec_handler = RotatingFileHandler(
+    SECURITY_LOG, maxBytes=2 * 1024 * 1024, backupCount=5, encoding="utf-8",
+)
+_sec_handler.setFormatter(logging.Formatter(
+    "%(asctime)s [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S",
+))
+_sec_logger = logging.getLogger("security")
+_sec_logger.setLevel(logging.INFO)
+_sec_logger.addHandler(_sec_handler)
+_sec_logger.propagate = False
+logger.info("Журнал безопасности: %s", SECURITY_LOG)
+
 # --- Баннер авторства в логе ---
 logger.info("=" * 60)
 logger.info(APP_FOOTER)
@@ -1621,7 +1635,7 @@ def password_change():
             with open(CONFIG_PATH, "w", encoding="utf-8") as handle:
                 yaml.safe_dump(config_data, handle, allow_unicode=True, sort_keys=False)
             app.config["APP_CONFIG"] = config_data
-            logger.info("Пароль изменён: %s", username)
+            logging.getLogger("security").info("Пароль изменён: %s с %s", username, request.remote_addr)
             message = "Пароль изменён."
 
     return render_template("password.html", message=message, error=error)

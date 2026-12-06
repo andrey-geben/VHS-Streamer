@@ -248,6 +248,9 @@
 <script>
 // PWA: регистрация service worker + кнопка «Установить»
 if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (items) {
+        items.forEach(function (item) { item.unregister(); });
+      });
     window.addEventListener('load', function () {
         navigator.serviceWorker.register('/sw.js')
             .then(function (reg) {

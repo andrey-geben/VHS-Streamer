@@ -129,7 +129,7 @@ def _stream_urls(stream: dict | None) -> dict:
     auth = f"admin:{token}@"
     return {
         "webrtc_url": f"http://{auth}{host}:8889{path}/",
-        "hls_url": f"http://{host}:8888{path}/index.m3u8",
+        "hls_url": f"http://{request.host}/media/hls{path}/index.m3u8",
         "hls_path": f"/media/hls{path}/index.m3u8",
         "path": path,
     }
@@ -503,3 +503,27 @@ def tv_app_version():
         "size": (Path(app_dir()) / "VHS-TV.apk").stat().st_size if has_apk else 0,
         "available": has_apk,
     })
+
+
+@tv_bp.get("/media/hls/<path:subpath>")
+def tv_hls_proxy(subpath):
+    """Прокси HLS через порт веб-сервера — ТВ нужен только 8100."""
+    import requests as _requests
+
+    url = "http://127.0.0.1:8888/" + subpath
+    if request.query_string:
+        url += "?" + request.query_string.decode("utf-8", "ignore")
+    try:
+        upstream = _requests.get(url, stream=True, timeout=(5, 30))
+    except _requests.RequestException:
+        return Response("upstream unavailable", status=502)
+
+    headers = {}
+    for name in ("Content-Type", "Content-Length", "Cache-Control", "Accept-Ranges"):
+        if name in upstream.headers:
+            headers[name] = upstream.headers[name]
+    return Response(
+        stream_with_context(upstream.iter_content(chunk_size=65536)),
+        status=upstream.status_code,
+        headers=headers,
+    )

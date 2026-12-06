@@ -139,9 +139,9 @@ def _allowed_cameras(floor: int) -> list[dict]:
         stream = (streams.get(camera_id) or [None])[0]
         result.append({
             "id": camera_id,
-            "name": camera.get("name") or camera_id,
-            "floor": int(camera.get("floor") or 0),
-            "location": camera.get("location") or "indoor",
+            "name": (stream or {}).get("title") or camera.get("name") or camera_id,
+            "floor": int((stream or {}).get("floor") or camera.get("floor") or 0),
+            "location": (stream or {}).get("location") or camera.get("location") or "indoor",
             "has_stream": bool(stream),
             "stream_id": stream.get("id") if stream else None,
             "path": stream.get("path") if stream else None,
@@ -319,6 +319,33 @@ def tv_admin_page():
 
 
 
+
+
+
+@tv_bp.post("/tv/streams/meta")
+@auth_mod.admin_required
+def tv_save_stream_meta():
+    import yaml
+
+    path_value = (request.form.get("path") or "").strip()
+    title = (request.form.get("title") or "").strip()[:80]
+    location = (request.form.get("location") or "").strip()[:40]
+    floor_value = (request.form.get("floor") or "").strip()
+    cfg = _cfg()
+    streams = cfg.get("streams") or []
+    for stream in streams:
+        if str(stream.get("path") or "").strip("/") == path_value.strip("/"):
+            stream["title"] = title
+            stream["location"] = location
+            if floor_value:
+                try:
+                    stream["floor"] = int(floor_value)
+                except ValueError:
+                    pass
+    with open(current_app.config.get("CONFIG_PATH") or (app_dir() / "config.yaml"), "w", encoding="utf-8") as handle:
+        yaml.safe_dump(cfg, handle, allow_unicode=True, sort_keys=False)
+    current_app.config["APP_CONFIG"] = cfg
+    return redirect(url_for("tv.tv_admin_page"))
 
 @tv_bp.post("/tv/groups")
 @auth_mod.admin_required

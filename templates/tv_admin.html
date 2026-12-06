@@ -155,4 +155,19 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
     <p class="muted">Групп пока нет — создайте первую.</p>
     {% endfor %}
 </section>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Дубли: название и дислокация</h2>
+    <p class="muted">Как поток видит житель на телевизоре. Пустое название — берётся имя камеры.</p>
+    {% for s in all_streams %}
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_stream_meta') }}" style="margin-bottom:8px;border-bottom:1px solid #1c2b37;padding-bottom:8px">
+        <input type="hidden" name="path" value="{{ s.path }}">
+        <div class="full"><b>{{ s.path }}</b> · камера {{ s.camera_id }}</div>
+        <label>Название<input name="title" value="{{ s.title or '' }}" placeholder="Двор, вход"></label>
+        <label>Дислокация<input name="location" value="{{ s.location or '' }}" placeholder="подъезд 1, этаж 3"></label>
+        <label>Группа-этаж<input name="floor" type="number" value="{{ s.floor or '' }}" placeholder="1"></label>
+        <div class="full"><button class="btn" type="submit">Сохранить</button></div>
+    </form>
+    {% endfor %}
+</section>
 {% endblock %}

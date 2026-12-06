@@ -82,7 +82,7 @@ dialog .features{margin:0;padding-left:18px;color:#b9d3dc;font-size:13px}
         </div>
     </div>
     <div class="modal-body">
-        <video class="modal-video" id="ptz-video" controls muted autoplay playsinline></video>
+        <video class="modal-video" id="ptz-video" controls autoplay playsinline></video>
         <div>
             <div class="ptz-grid">
                 <button type="button" class="ptz-b" data-dir="nw">↖</button>
@@ -137,6 +137,8 @@ function startTiles() {
     stopTiles();
     document.querySelectorAll('.op-player').forEach(function (video) {
         var src = video.dataset.src;
+        video.muted = true;
+        video.volume = 0;
         if (window.Hls && Hls.isSupported()) {
             var hls = new Hls();
             hls.loadSource(src);
@@ -151,7 +153,7 @@ function startTiles() {
 
 function stopTiles() {
     tilePlayers.forEach(function (item) {
-        try { item.video.pause(); } catch (e) {}
+        try { item.video.muted = true; item.video.volume = 0; item.video.pause(); } catch (e) {}
         if (item.hls) { try { item.hls.destroy(); } catch (e) {} }
         item.video.removeAttribute('src');
     });

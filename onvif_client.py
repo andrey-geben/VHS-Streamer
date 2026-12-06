@@ -574,6 +574,25 @@ class OnvifDevice:
             logger.warning("GotoHomePosition: %s", e)
             return False
 
+
+    def set_home(self, profile_token: str) -> bool:
+        """SetHomePosition — запомнить текущее положение как домашнее."""
+        url = self._get_ptz_endpoint()
+        if not url:
+            return False
+        body = (
+            "<tptz:SetHomePosition>"
+            "<tptz:ProfileToken>" + profile_token + "</tptz:ProfileToken>"
+            "</tptz:SetHomePosition>"
+        )
+        action = "http://www.onvif.org/ver20/ptz/wsdl/SetHomePosition"
+        try:
+            self._soap_call(url, action, body)
+            return True
+        except Exception as e:
+            logger.warning("SetHomePosition: %s", e)
+            return False
+
     # ---------- Пресеты ----------
     def get_presets(self, profile_token: str) -> list:
         """GetPresets — список пресетов."""
@@ -814,6 +833,17 @@ def ptz_home(endpoint: str, username: str, password: str,
         return device.goto_home(profile_token)
     except Exception as e:
         logger.exception("ptz_home: %s", e)
+        return False
+
+
+def ptz_set_home(endpoint: str, username: str, password: str,
+                 profile_token: str) -> bool:
+    """Запомнить текущее положение камеры как домашнее (ONVIF)."""
+    try:
+        device = OnvifDevice(endpoint, username, password)
+        return device.set_home(profile_token)
+    except Exception as e:
+        logger.exception("ptz_set_home: %s", e)
         return False
 
 

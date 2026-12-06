@@ -140,6 +140,20 @@ def ptz_stop(camera_id):
     return jsonify({"ok": True})
 
 
+@ptz_bp.post("/api/ptz/<camera_id>/home/set")
+def ptz_set_home(camera_id):
+    camera, error = _guard(camera_id)
+    if error:
+        return error
+    if not _profile(camera):
+        return jsonify({"error": "камера не поддерживает PTZ"}), 501
+    user, password = _creds(camera)
+    if not onvif.ptz_set_home(_endpoint(camera), user, password, _profile(camera)):
+        return jsonify({"error": "камера отклонила SetHomePosition"}), 502
+    log.info("PTZ set home camera=%s user=%s", camera_id, (auth_mod.get_current_user() or {}).get("username"))
+    return jsonify({"ok": True})
+
+
 @ptz_bp.post("/api/ptz/<camera_id>/home")
 def ptz_home(camera_id):
     camera, error = _guard(camera_id)

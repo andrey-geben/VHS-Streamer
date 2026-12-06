@@ -110,6 +110,7 @@ dialog h2{margin:0;font-size:16px}
             </div>
             <div class="ptz-row">
                 <button type="button" onclick="savePreset()">Сохранить пресет</button>
+                <button type="button" onclick="setHome()">Сделать домом</button>
                 <button type="button" onclick="loadPresets()">Пресеты</button>
                 <select id="presets-select" onchange="gotoPreset(this.value)"><option value="">—</option></select>
                 <button type="button" onclick="cruise(true)">Круиз</button>
@@ -283,6 +284,13 @@ function loadPresets() {
             select.appendChild(option);
         });
     }).catch(function () { alert('Пресеты недоступны'); });
+}
+
+function setHome() {
+    if (!confirm('Запомнить текущее положение камеры как домашнее?')) return;
+    fetch('/api/ptz/' + currentCamera + '/home/set', {method: 'POST'})
+        .then(function (r) { if (!r.ok) return r.json().then(function (d) { alert(d.error || 'Не удалось'); }); })
+        .then(function () { alert('Домашняя позиция обновлена'); });
 }
 
 function savePreset() {

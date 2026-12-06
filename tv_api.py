@@ -778,7 +778,7 @@ def tv_app_version():
     """Версия ТВ-приложения и ссылка на APK для автообновления."""
     from pathlib import Path
 
-    version = "0.1.6"
+    version = "0.1.7"
     cfg = _cfg().get("tv") or {}
     if isinstance(cfg, dict) and cfg.get("app_version"):
         version = str(cfg["app_version"])

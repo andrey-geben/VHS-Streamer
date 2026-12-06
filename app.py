@@ -1759,6 +1759,32 @@ def settings_2fa():
         error=error,
     )
 
+
+@app.route("/streams/diagnostics")
+@auth_mod.admin_required
+def stream_diagnostics():
+    import requests as _requests
+
+    paths = []
+    try:
+        data = _requests.get("http://127.0.0.1:9997/v3/paths/list", timeout=5).json()
+        paths = data.get("items") or []
+    except Exception:
+        paths = []
+
+    readers = {item.get("name"): int(item.get("readerCount") or 0) for item in paths}
+    config_data = load_config()
+    cameras = []
+    for camera in config_data.get("cameras") or []:
+        raw = f"__raw_{camera.get('id')}"
+        cameras.append({
+            "id": camera.get("id"),
+            "name": camera.get("name"),
+            "source": camera.get("source"),
+            "raw_readers": readers.get(raw, 0),
+        })
+    return render_template("stream_diagnostics.html", paths=paths, cameras=cameras)
+
 if __name__ == "__main__":
     # ---- MJPEG-дублирование ----
     duplicator = None

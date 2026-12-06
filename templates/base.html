@@ -247,6 +247,30 @@
 </body>
 <script>
 // PWA: регистрация service worker + кнопка «Установить»
+<script>
+  (function () {
+    try {
+      if (!sessionStorage.getItem('sw-cleared-v2')) {
+        var done = function () {
+          sessionStorage.setItem('sw-cleared-v2', '1');
+          location.reload();
+        };
+        if (window.caches && caches.keys) {
+          caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (key) { return caches.delete(key); }));
+          }).then(function () {
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+              return navigator.serviceWorker.getRegistrations().then(function (items) {
+                return Promise.all(items.map(function (item) { return item.unregister(); }));
+              });
+            }
+          }).then(done).catch(done);
+        }
+      }
+    } catch (e) {}
+  })();
+</script>
+
 if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(function (items) {
         items.forEach(function (item) { item.unregister(); });

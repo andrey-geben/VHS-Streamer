@@ -98,15 +98,7 @@
         <span class="nav-disabled" title="Архив недоступен: не настроено внешнее хранилище"
               style="color:#5b6673;cursor:not-allowed;margin-left:18px;padding:6px 10px;">Архив</span>
         {% endif %}
-        <a href="{{ url_for('events_page') }}" class="{% if request.endpoint == 'events_page' %}active{% endif %}">
-        События
-         <span id="menu-events-count"
-          style="display:none;
-                 background:#2a6df4; color:#fff;
-                 border-radius:10px; padding:0 8px;
-                 font-size:0.75em; margin-left:4px;
-                 line-height:1.6em;"></span>
-        </a>
+        
         <a href="{{ url_for('help_page') }}" class="{% if request.endpoint == 'help_page' %}active{% endif %}">Справка</a>
         {% if user and user.role == 'admin' %}
         <a href="{{ url_for('tv.tv_admin_page') }}" class="{% if request.endpoint and request.endpoint.startswith('tv.') %}active{% endif %}">Android TV</a>

@@ -99,3 +99,12 @@ _diag_*.py
 # --- Каталоги локальной сборки ---
 dist_vhs/
 build_vhs/
+
+# --- Данные и артефакты (не коммитим) ---
+*.db
+*.db-wal
+*.db-shm
+provisioning.db
+VHS-TV.apk
+vhs_fleet_ed25519
+vhs_fleet_ed25519.pub

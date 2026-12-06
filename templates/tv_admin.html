@@ -107,7 +107,6 @@
     </table>
   </section>
 </div>
-{% block scripts %}
 <script>
 document.querySelectorAll("[data-revoke-invite]").forEach((button) => {
   button.addEventListener("click", async () => {
@@ -242,4 +241,6 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
         </tbody>
     </table>
 </section>
+{% endblock %}
+{% block scripts %}
 {% endblock %}

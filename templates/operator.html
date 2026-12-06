@@ -15,6 +15,8 @@
 .cam-overlay{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(180deg,transparent,rgba(3,9,13,.85));padding:22px 10px 8px}
 .cam-name{font-size:12px;color:#dceff5;font-weight:600}
 .cam-loc{font-size:10px;color:#8ba6b2}
+.cam-joystick{position:absolute;right:8px;top:8px;z-index:3;width:30px;height:30px;border-radius:50%;border:1px solid #2a4152;background:rgba(5,13,19,.75);color:#9fc3cf;font-size:14px;line-height:1;cursor:pointer}
+.cam-joystick:hover{border-color:#49c6d4;color:#fff}
 .mosaic-legend{color:#8ba6b2;font-size:11px;margin-top:10px}
 dialog{border:1px solid #2a4152;border-radius:12px;background:#0d1b25;color:#dceff5;max-width:620px;padding:22px}
 dialog::backdrop{background:rgba(3,9,13,.7)}
@@ -37,7 +39,7 @@ dialog h2{margin:0 0 10px;color:#49c6d4}
         <div class="cam-card">
             <video class="cam-preview op-player" data-src="{{ url_for('tv.tv_hls_proxy', subpath=stream.path ~ '/index.m3u8') }}"
                    controls muted autoplay playsinline></video>
-            <div class="cam-ptz" data-camera="{{ stream.camera_id }}" style="display:flex;gap:6px;justify-content:center;padding:8px;flex-wrap:wrap">
+            <div class="cam-ptz" data-camera="{{ stream.camera_id }}" id="ptz-{{ stream.camera_id }}" style="display:none;gap:6px;justify-content:center;padding:8px;flex-wrap:wrap">
                 <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',0,1)">▲</button>
                 <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',-1,0)">◀</button>
                 <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',1,0)">▶</button>
@@ -48,6 +50,7 @@ dialog h2{margin:0 0 10px;color:#49c6d4}
                 <button class="mosaic-btn" onclick="cruise('{{ stream.camera_id }}', false)">Стоп</button>
                 <select class="mosaic-btn" id="presets-{{ stream.camera_id }}" onchange="gotoPreset('{{ stream.camera_id }}', this.value)"><option>—</option></select>
             </div>
+            <button class="cam-joystick" type="button" title="Управление PTZ" onclick="togglePtz('{{ stream.camera_id }}')">🕹</button>
             <div class="cam-overlay">
                 <span class="cam-name">{{ stream.title or stream.camera_id }}</span>
                 <span class="cam-loc">{{ stream.location or '' }}</span>
@@ -99,6 +102,10 @@ function loadPresets(camera) {
             select.appendChild(option);
         });
     }).catch(function () { alert('Пресеты недоступны'); });
+}
+function togglePtz(camera) {
+    var panel = document.getElementById('ptz-' + camera);
+    if (panel) { panel.style.display = panel.style.display === 'none' ? 'flex' : 'none'; }
 }
 function cruise(camera, start) {
     fetch('/api/ptz/' + camera + '/cruise/' + (start ? 'start' : 'stop'), {method: 'POST'})

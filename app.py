@@ -1501,6 +1501,58 @@ def root_page():
         return redirect(url_for("index"))
     return redirect(url_for("welcome_page"))
 
+# ======================================================================
+#  Обновления: Streamer (git), MediaMTX, контроль APK
+# ======================================================================
+def _app_version() -> str:
+    return str((load_config().get("tv") or {}).get("app_version") or "0.1.4")
+
+
+@app.route("/system/updates")
+@auth_mod.admin_required
+def system_updates():
+    import updater
+
+    apk_path = BASE_DIR / "VHS-TV.apk"
+    return render_template(
+        "updates.html",
+        git=updater.git_status(),
+        mtx_local=updater.mediamtx_local_version(),
+        mtx_latest=updater.mediamtx_latest(),
+        app_version=_app_version(),
+        apk_size=round(apk_path.stat().st_size / 1024 / 1024, 1) if apk_path.exists() else 0,
+        apk_sha=updater.apk_sha256(apk_path) if apk_path.exists() else "",
+        message=request.args.get("message", ""),
+    )
+
+
+@app.route("/system/updates/git", methods=["POST"])
+@auth_mod.admin_required
+def system_updates_git():
+    import updater
+
+    ok, message = updater.git_update()
+    return redirect(url_for("system_updates", message=("Обновлено: " if ok else "Ошибка: ") + message))
+
+
+@app.route("/system/updates/mediamtx", methods=["POST"])
+@auth_mod.admin_required
+def system_updates_mediamtx():
+    import updater
+
+    info = updater.mediamtx_latest()
+    ok, message = updater.mediamtx_update(info.get("url", ""), info.get("tag", ""))
+    return redirect(url_for("system_updates", message=message))
+
+
+@app.route("/system/updates/restart", methods=["POST"])
+@auth_mod.admin_required
+def system_updates_restart():
+    import updater
+
+    updater.restart_service()
+    return "restarting"
+
 if __name__ == "__main__":
     # ---- MJPEG-дублирование ----
     duplicator = None

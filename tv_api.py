@@ -496,15 +496,21 @@ def tv_app_version():
     """Версия ТВ-приложения и ссылка на APK для автообновления."""
     from pathlib import Path
 
-    version = "0.1.3"
+    version = "0.1.4"
     cfg = _cfg().get("tv") or {}
     if isinstance(cfg, dict) and cfg.get("app_version"):
         version = str(cfg["app_version"])
-    has_apk = (Path(app_dir()) / "VHS-TV.apk").exists()
+    apk_path = Path(app_dir()) / "VHS-TV.apk"
+    has_apk = apk_path.exists()
+    digest = ""
+    if has_apk:
+        import hashlib
+        digest = hashlib.sha256(apk_path.read_bytes()).hexdigest()
     return jsonify({
         "version": version,
         "url": url_for("tv.tv_download", _external=True),
-        "size": (Path(app_dir()) / "VHS-TV.apk").stat().st_size if has_apk else 0,
+        "size": apk_path.stat().st_size if has_apk else 0,
+        "sha256": digest,
         "available": has_apk,
     })
 

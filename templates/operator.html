@@ -1,43 +1,73 @@
 {% extends "base.html" %}
 {% block title %}Оператор — мозаика дублей{% endblock %}
 {% block content %}
-<div class="page-head">
-    <h1>Мозаика оператора</h1>
-    <p>Дубли потоков — те же, что смотрят телевизоры. Оригиналы камер доступны только администратору.</p>
+<style>
+.streamer-mosaic{max-width:1600px;margin:0 auto;padding:18px 22px 24px}
+.mosaic-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.mosaic-kicker{color:#d3a85a;font-size:9px;letter-spacing:.14em;text-transform:uppercase}
+.mosaic-head h1{margin:3px 0 0;font-size:27px;color:#dceff5}
+.mosaic-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mosaic-btn{display:inline-flex;align-items:center;justify-content:center;background:#0c1b25;border:1px solid #2a4152;color:#9fc3cf;border-radius:6px;padding:7px 10px;font-size:12px;cursor:pointer}
+.mosaic-btn:hover{border-color:#49c6d4;color:#fff}
+.cam-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px;margin-top:14px}
+.cam-card{position:relative;background:#050d13;border:1px solid #2a4152;border-radius:8px;overflow:hidden}
+.cam-preview{width:100%;aspect-ratio:16/9;display:block;background:#000}
+.cam-overlay{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(180deg,transparent,rgba(3,9,13,.85));padding:22px 10px 8px}
+.cam-name{font-size:12px;color:#dceff5;font-weight:600}
+.cam-loc{font-size:10px;color:#8ba6b2}
+.mosaic-legend{color:#8ba6b2;font-size:11px;margin-top:10px}
+dialog{border:1px solid #2a4152;border-radius:12px;background:#0d1b25;color:#dceff5;max-width:620px;padding:22px}
+dialog::backdrop{background:rgba(3,9,13,.7)}
+dialog h2{margin:0 0 10px;color:#49c6d4}
+</style>
+
+<div class="streamer-mosaic">
+    <div class="mosaic-head">
+        <div>
+            <div class="mosaic-kicker">Оператор · дубли</div>
+            <h1>Мозаика</h1>
+        </div>
+        <div class="mosaic-controls">
+            <button class="mosaic-btn" type="button" onclick="document.getElementById('why').showModal()">?</button>
+        </div>
+    </div>
+
+    <div class="cam-grid">
+        {% for stream in streams %}
+        <div class="cam-card">
+            <video class="cam-preview op-player" data-src="{{ url_for('tv.tv_hls_proxy', subpath=stream.path ~ '/index.m3u8') }}"
+                   controls muted autoplay playsinline></video>
+            <div class="cam-overlay">
+                <span class="cam-name">{{ stream.title or stream.camera_id }}</span>
+                <span class="cam-loc">{{ stream.location or '' }}</span>
+            </div>
+        </div>
+        {% else %}
+        <p class="mosaic-legend">Дубли не настроены.</p>
+        {% endfor %}
+    </div>
 </div>
 
-<section class="panel">
+<dialog id="why">
     <h2>Почему так</h2>
     <ul class="features">
         <li><b>Оригинал</b> (raw) — один входящий поток с камеры, его видит только сервер и веб-мозаика администратора.</li>
         <li><b>Дубли</b> — перекодированные потоки для приставок и операторов; один дубль можно открыть много раз без повторного подключения к камере.</li>
-        <li>Каждый переход в «администратора» открывает лишние подключения к камере и увеличивает нагрузку на сервер. Выдавайте admin только тем, кому действительно нужны настройки.</li>
+        <li>Каждый переход в «администратора» открывает лишние подключения к камере и увеличивает нагрузку. Выдавайте admin только тем, кому нужны настройки.</li>
         <li>Если у камеры уже есть другое подключение (NVR, телефон), входящий поток может ухудшаться — это ограничение камеры, а не сервера.</li>
+        <li>Название и дислокация берутся из настроек: <code>/tv → «Дубли: название и дислокация»</code>.</li>
     </ul>
-</section>
-
-<section class="panel">
-    <h2>Потоки</h2>
-    <div id="mosaic" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px">
-        {% for stream in streams %}
-        <div>
-            <div class="muted" style="margin-bottom:4px">{{ stream.title or stream.camera_id }} · {{ stream.location or '—' }}</div>
-            <video class="op-player" data-src="{{ url_for('tv.tv_hls_proxy', subpath=stream.path ~ '/index.m3u8') }}"
-                   controls muted autoplay playsinline
-                   style="width:100%;background:#000;border-radius:8px"></video>
-        </div>
-        {% else %}
-        <p class="muted">Дубли не настроены.</p>
-        {% endfor %}
+    <div class="mosaic-controls" style="margin-top:14px">
+        <button class="mosaic-btn" type="button" onclick="document.getElementById('why').close()">Закрыть</button>
     </div>
-</section>
+</dialog>
 
 <script src="{{ url_for('static', filename='js/hls.min.js') }}"></script>
 <script>
 document.querySelectorAll('.op-player').forEach(function (video) {
     var src = video.dataset.src;
     if (window.Hls && Hls.isSupported()) {
-        var hls = new Hls({ lowLatencyMode: false });
+        var hls = new Hls();
         hls.loadSource(src);
         hls.attachMedia(video);
     } else {

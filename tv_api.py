@@ -103,6 +103,8 @@ def _cfg() -> dict:
 def _camera_allowed(camera: dict, floor: int) -> bool:
     if camera.get("enabled") is False:
         return False
+    if camera.get("shared"):
+        return True
     if str(camera.get("location") or "indoor").lower() == "outdoor":
         return True
     try:
@@ -379,6 +381,33 @@ def tv_save_stream_meta():
     with open(current_app.config.get("CONFIG_PATH") or (app_dir() / "config.yaml"), "w", encoding="utf-8") as handle:
         yaml.safe_dump(cfg, handle, allow_unicode=True, sort_keys=False)
     current_app.config["APP_CONFIG"] = cfg
+    return redirect(url_for("tv.tv_admin_page"))
+
+
+
+@tv_bp.post("/tv/cameras/meta")
+@auth_mod.admin_required
+def tv_save_camera_meta():
+    import yaml
+
+    camera_id = (request.form.get("id") or "").strip()
+    config_data = _cfg()
+    for camera in config_data.get("cameras") or []:
+        if str(camera.get("id") or "") != camera_id:
+            continue
+        camera["name"] = (request.form.get("name") or camera.get("name") or camera_id).strip()[:80]
+        camera["location"] = (request.form.get("location") or "").strip()[:40]
+        camera["shared"] = bool(request.form.get("shared"))
+        floor_value = (request.form.get("floor") or "").strip()
+        if floor_value:
+            try:
+                camera["floor"] = int(floor_value)
+            except ValueError:
+                pass
+        break
+    with open(app_dir() / "config.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump(config_data, handle, allow_unicode=True, sort_keys=False)
+    current_app.config["APP_CONFIG"] = config_data
     return redirect(url_for("tv.tv_admin_page"))
 
 @tv_bp.post("/tv/groups")

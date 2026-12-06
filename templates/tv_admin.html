@@ -191,4 +191,24 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
         </tbody>
     </table>
 </section>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Камеры: группа и тип</h2>
+    <p class="muted">Камера попадает в группу по номеру «Группа-этаж». Признак «общая» — видна во всех группах. Тип/помещение — как подписать камеру жителю.</p>
+    {% for c in cameras %}
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_camera_meta') }}" style="margin-bottom:8px;border-bottom:1px solid #1c2b37;padding-bottom:8px">
+        <input type="hidden" name="id" value="{{ c.id }}">
+        <div class="full"><b>{{ c.id }}</b> · {{ c.source }}</div>
+        <label>Название<input name="name" value="{{ c.name or '' }}" placeholder="Вход в подъезд"></label>
+        <label>Тип / помещение<input name="location" value="{{ c.location or '' }}" placeholder="подъезд, двор, паркинг"></label>
+        <label>Группа-этаж<input name="floor" type="number" value="{{ c.floor if c.floor is not none else '' }}" placeholder="1"></label>
+        <label style="display:flex;gap:8px;align-items:center">Общая камера
+            <input type="checkbox" name="shared" value="1" {% if c.shared %}checked{% endif %}>
+        </label>
+        <div class="full"><button class="btn" type="submit">Сохранить камеру</button></div>
+    </form>
+    {% else %}
+    <p class="muted">Камер нет.</p>
+    {% endfor %}
+</section>
 {% endblock %}

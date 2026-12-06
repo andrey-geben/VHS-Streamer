@@ -66,6 +66,8 @@ def install(app, mode: str = "lan") -> None:
     def _enforce_https():
         if mode != "internet":
             return None
+        if response.mimetype == "text/html":
+            response.headers["Cache-Control"] = "no-store, max-age=0"
         if request.is_secure:
             return None
         if request.headers.get("X-Forwarded-Proto", "").lower() == "https":
@@ -102,6 +104,8 @@ def install(app, mode: str = "lan") -> None:
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
         response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if response.mimetype == "text/html":
+            response.headers["Cache-Control"] = "no-store, max-age=0"
         if request.is_secure:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response

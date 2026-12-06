@@ -25,6 +25,83 @@ document.addEventListener('click', function (event) {
 {% endblock %}
 {% block content %}
 <section class="tv-card" style="margin-top:16px">
+    <h2>Массовое назначение видимости</h2>
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_cameras_bulk') }}">
+        <div class="full" style="display:flex;flex-wrap:wrap;gap:10px">
+            {% for c in cameras %}
+            <label style="display:flex;gap:6px;align-items:center;font-size:12px">
+                <input type="checkbox" name="pick" value="{{ c.id }}"> {{ c.id }} · {{ c.name }}
+            </label>
+            {% endfor %}
+        </div>
+        <input type="hidden" name="ids" id="bulk-ids">
+        <label style="display:flex;gap:8px;align-items:center">Видно всем<input type="checkbox" name="scope_all" value="1"></label>
+        <label>Уровень 2 — №<input name="floor" list="l2-list" placeholder="4"></label>
+        <label>Уровень 3 — группа<input name="level3" list="l3-list" placeholder="B"></label>
+        <button type="submit" onclick="document.getElementById('bulk-ids').value = Array.from(document.querySelectorAll('input[name=pick]:checked')).map(function(b){return b.value}).join(',')">Применить</button>
+    </form>
+</section>
+
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Справочник: уровни и группы</h2>
+    <p class="muted">Значения уровней 2 и 3 для выбора в карточках камер. Уровень 2 — этаж/крыло, уровень 3 — секция/отдел.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+            <b>Уровень 2</b>
+            <table class="tv-table" style="margin-top:6px">
+                <tr><th>Значение</th><th>Название</th><th></th></tr>
+                {% for item in hierarchy.level2 %}
+                <tr>
+                    <td><code>{{ item.value }}</code></td>
+                    <td>{{ item.label }}</td>
+                    <td><form method="post" action="{{ url_for('tv.tv_hierarchy_delete') }}">
+                        <input type="hidden" name="level" value="level2">
+                        <input type="hidden" name="value" value="{{ item.value }}">
+                        <button class="ghost" type="submit">Удалить</button>
+                    </form></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <form class="tv-form" method="post" action="{{ url_for('tv.tv_hierarchy_add') }}" style="margin-top:6px">
+                <input type="hidden" name="level" value="level2">
+                <label>Значение<input name="value" placeholder="4"></label>
+                <label>Название<input name="label" placeholder="4 этаж"></label>
+                <button type="submit">Добавить уровень 2</button>
+            </form>
+        </div>
+        <div>
+            <b>Уровень 3</b>
+            <table class="tv-table" style="margin-top:6px">
+                <tr><th>Значение</th><th>Название</th><th>Уровень 2</th><th></th></tr>
+                {% for item in hierarchy.level3 %}
+                <tr>
+                    <td><code>{{ item.value }}</code></td>
+                    <td>{{ item.label }}</td>
+                    <td>{{ item.level2 or '—' }}</td>
+                    <td><form method="post" action="{{ url_for('tv.tv_hierarchy_delete') }}">
+                        <input type="hidden" name="level" value="level3">
+                        <input type="hidden" name="value" value="{{ item.value }}">
+                        <button class="ghost" type="submit">Удалить</button>
+                    </form></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <form class="tv-form" method="post" action="{{ url_for('tv.tv_hierarchy_add') }}" style="margin-top:6px">
+                <input type="hidden" name="level" value="level3">
+                <label>Значение<input name="value" placeholder="B"></label>
+                <label>Название<input name="label" placeholder="Секция B"></label>
+                <label>Уровень 2<input name="parent" placeholder="4"></label>
+                <button type="submit">Добавить уровень 3</button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<datalist id="l2-list">{% for item in hierarchy.level2 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</datalist>
+<datalist id="l3-list">{% for item in hierarchy.level3 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</datalist>
+
+<section class="tv-card" style="margin-top:16px">
     <h2>Группировка перетаскиванием</h2>
     <p class="muted">Перетащите камеру из правого списка в группу слева — камера сразу попадёт в эту группу.</p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
@@ -272,14 +349,15 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
     {% for c in cameras %}
     <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_camera_meta') }}" style="margin-bottom:8px;border-bottom:1px solid #1c2b37;padding-bottom:8px">
         <input type="hidden" name="id" value="{{ c.id }}">
+        <div class="full muted" style="font-size:10px">видимость: {% if (c.scope or (1 if c.shared else 2))|int == 1 %}весь объект{% elif c.level3 %}уровень {{ c.floor }} · группа {{ c.level3 }}{% else %}уровень {{ c.floor if c.floor is not none else '—' }}{% endif %}</div>
         <input type="hidden" name="scope" value="{{ c.scope or (1 if c.shared else 2) }}">
         <div class="full"><b>{{ c.id }}</b> · источник (raw, только сервер): <code>{{ c.source }}</code></div>
         <div class="full muted" style="font-size:10px">дубль для ТВ: {% if c.tv_streams %}<code>{{ c.tv_streams|join(', ') }}</code>{% else %}не создан{% endif %}</div>
         <label>Название<input name="name" value="{{ c.name or '' }}" placeholder="Вход в подъезд"></label>
         <label>Тип / помещение<select name="location">{% for loc in locations %}<option value="{{ loc.name }}" {% if c.location == loc.name %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}</select></label>
         <label>Уровень 1 — объект<input type="checkbox" name="scope_all" value="1" {% if (c.scope or 2)|int == 1 %}checked{% endif %}><span class="help" data-help="Камеру видят все приставки объекта: общий холл, вход в подъезд, парковка.">?</span></label>
-        <label>Уровень 2 — №<input name="floor" type="number" value="{{ c.floor if c.floor is not none else '' }}" placeholder="4"><span class="help" data-help="Номер второго уровня (этажа). Приставки этого уровня видят камеру, если она не ограничена третьим уровнем.">?</span></label>
-        <label>Уровень 3 — группа<input name="level3" value="{{ c.level3 or '' }}" placeholder="B"><span class="help" data-help="Третья ступень: секция, крыло, офис. Камеру видят только приставки этого уровня и этой группы (например, глазок у двери секции).">?</span></label>
+        <label>Уровень 2 — №<input name="floor" list="l2-list" value="{{ c.floor if c.floor is not none else '' }}" placeholder="4"><span class="help" data-help="Номер второго уровня (этажа). Приставки этого уровня видят камеру, если она не ограничена третьим уровнем.">?</span></label>
+        <label>Уровень 3 — группа<input name="level3" list="l3-list" value="{{ c.level3 or '' }}" placeholder="B"><span class="help" data-help="Третья ступень: секция, крыло, офис. Камеру видят только приставки этого уровня и этой группы (например, глазок у двери секции).">?</span></label>
         <label style="display:flex;gap:8px;align-items:center">Общая камера
             <input type="checkbox" name="shared" value="1" {% if c.shared %}checked{% endif %}><span class="help" data-help="Общая камера видна всем приставкам объекта: холл, вход, парковка.">?</span>
         </label>

@@ -413,6 +413,7 @@ def tv_admin_page():
             device["stale"] = True
     return render_template(
         "tv_admin.html",
+        hierarchy=_hierarchy(),
         groups=groups,
         group_streams=group_streams,
         all_streams=all_streams,
@@ -595,6 +596,87 @@ def tv_crash_report():
         )
     return jsonify({"ok": True})
 
+
+
+def _save_cfg(config_data: dict) -> None:
+    import yaml
+
+    with open(app_dir() / "config.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump(config_data, handle, allow_unicode=True, sort_keys=False)
+    current_app.config["APP_CONFIG"] = config_data
+
+
+def _hierarchy() -> dict:
+    data = _cfg().get("hierarchy") or {}
+    return {
+        "level2": list(data.get("level2") or []),
+        "level3": list(data.get("level3") or []),
+    }
+
+
+@tv_bp.post("/tv/hierarchy/add")
+@auth_mod.admin_required
+def tv_hierarchy_add():
+    level = (request.form.get("level") or "").strip()
+    value = (request.form.get("value") or "").strip()
+    label = (request.form.get("label") or "").strip() or value
+    parent = (request.form.get("parent") or "").strip()
+    if level not in ("level2", "level3") or not value:
+        return redirect(url_for("tv.tv_admin_page"))
+    config_data = _cfg()
+    hierarchy = config_data.setdefault("hierarchy", {})
+    items = hierarchy.setdefault(level, [])
+    if not any(str(item.get("value")) == value for item in items):
+        entry = {"value": value, "label": label}
+        if level == "level3":
+            entry["level2"] = parent
+        items.append(entry)
+        _save_cfg(config_data)
+    return redirect(url_for("tv.tv_admin_page"))
+
+
+@tv_bp.post("/tv/hierarchy/delete")
+@auth_mod.admin_required
+def tv_hierarchy_delete():
+    level = (request.form.get("level") or "").strip()
+    value = (request.form.get("value") or "").strip()
+    config_data = _cfg()
+    hierarchy = config_data.get("hierarchy") or {}
+    items = hierarchy.get(level) or []
+    hierarchy[level] = [item for item in items if str(item.get("value")) != value]
+    config_data["hierarchy"] = hierarchy
+    _save_cfg(config_data)
+    return redirect(url_for("tv.tv_admin_page"))
+
+
+@tv_bp.post("/tv/cameras/bulk")
+@auth_mod.admin_required
+def tv_cameras_bulk():
+    ids = [item.strip() for item in (request.form.get("ids") or "").split(",") if item.strip()]
+    scope_all = bool(request.form.get("scope_all"))
+    floor_raw = (request.form.get("floor") or "").strip()
+    level3 = (request.form.get("level3") or "").strip()
+    config_data = _cfg()
+    changed = False
+    for camera in config_data.get("cameras") or []:
+        if str(camera.get("id") or "") not in ids:
+            continue
+        if scope_all:
+            camera["scope"] = 1
+            camera["shared"] = True
+        else:
+            if floor_raw:
+                try:
+                    camera["floor"] = int(floor_raw)
+                except ValueError:
+                    pass
+            camera["level3"] = level3
+            camera["scope"] = 3 if level3 else 2
+            camera["shared"] = False
+        changed = True
+    if changed:
+        _save_cfg(config_data)
+    return redirect(url_for("tv.tv_admin_page"))
 
 
 @tv_bp.post("/tv/cameras/assign")

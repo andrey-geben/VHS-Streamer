@@ -1,4 +1,4 @@
-"""PTZ для оператора: права, аудит и возврат «домой»."""
+"""PTZ для оператора: права, аудит, возврат «домой» и пресеты."""
 from __future__ import annotations
 
 import logging
@@ -11,6 +11,7 @@ import onvif_client as onvif
 
 ptz_bp = Blueprint("ptz", __name__)
 log = logging.getLogger("security")
+_profile_cache: dict[str, tuple[str, dict]] = {}
 
 
 def _cfg():
@@ -37,19 +38,34 @@ def _endpoint(camera: dict) -> str:
 
 def _creds(camera: dict) -> tuple[str, str]:
     ptz = camera.get("ptz") or {}
-    user = ptz.get("user") or ""
-    password = ptz.get("password") or ""
-    if not user:
-        source = urlparse(str(camera.get("source") or ""))
-        user = source.username or ""
-        password = source.password or ""
-    return user, password
+    if ptz.get("user"):
+        return ptz["user"], ptz.get("password") or ""
+    source = urlparse(str(camera.get("source") or ""))
+    return source.username or "", source.password or ""
+
+
+def _info(camera: dict) -> dict:
+    endpoint = _endpoint(camera)
+    user, password = _creds(camera)
+    cached = _profile_cache.get(endpoint)
+    if cached and cached[1]:
+        return cached[1]
+    info = onvif.get_ptz_info(endpoint, user, password) or {}
+    _profile_cache[endpoint] = (endpoint, info)
+    return info
+
+
+def _profile(camera: dict) -> str:
+    info = _info(camera)
+    profiles = info.get("profiles") or []
+    if profiles:
+        return str(profiles[0].get("token") or profiles[0].get("profile_token") or "")
+    return str(info.get("profile_token") or "")
 
 
 def _user_allowed(camera: dict) -> bool:
     user = auth_mod.get_current_user() or {}
-    role = user.get("role", "viewer")
-    if role == "admin":
+    if user.get("role") == "admin":
         return True
     for record in ((_cfg().get("security") or {}).get("users") or []):
         if record.get("username") == user.get("username"):
@@ -62,7 +78,7 @@ def _user_allowed(camera: dict) -> bool:
     return False
 
 
-def _guard(camera_id: str):
+def _guard(camera_id):
     camera = _camera(camera_id)
     if not camera:
         return None, (jsonify({"error": "camera not found"}), 404)
@@ -79,18 +95,17 @@ def ptz_move(camera_id):
     if error:
         return error
     payload = request.get_json(silent=True) or {}
-    endpoint = _endpoint(camera)
     user, password = _creds(camera)
     try:
         onvif.ptz_move(
-            endpoint, user, password,
-            x=float(payload.get("x") or 0),
-            y=float(payload.get("y") or 0),
+            _endpoint(camera), user, password, _profile(camera),
+            pan=float(payload.get("x") or 0),
+            tilt=float(payload.get("y") or 0),
             zoom=float(payload.get("zoom") or 0),
         )
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
-    log.info("PTZ move camera=%s user=%s x=%s y=%s", camera_id, (auth_mod.get_current_user() or {}).get("username"), payload.get("x"), payload.get("y"))
+    log.info("PTZ move camera=%s user=%s", camera_id, (auth_mod.get_current_user() or {}).get("username"))
     return jsonify({"ok": True})
 
 
@@ -101,7 +116,7 @@ def ptz_stop(camera_id):
         return error
     user, password = _creds(camera)
     try:
-        onvif.ptz_stop(_endpoint(camera), user, password)
+        onvif.ptz_stop(_endpoint(camera), user, password, _profile(camera))
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
     return jsonify({"ok": True})
@@ -114,7 +129,7 @@ def ptz_home(camera_id):
         return error
     user, password = _creds(camera)
     try:
-        onvif.ptz_home(_endpoint(camera), user, password)
+        onvif.ptz_home(_endpoint(camera), user, password, _profile(camera))
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
     log.info("PTZ home camera=%s user=%s", camera_id, (auth_mod.get_current_user() or {}).get("username"))
@@ -126,28 +141,27 @@ def ptz_presets(camera_id):
     camera, error = _guard(camera_id)
     if error:
         return error
-    user, password = _creds(camera)
     try:
-        info = onvif.get_ptz_info(_endpoint(camera), user, password)
+        info = _info(camera)
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
-    return jsonify(info)
+    return jsonify({"presets": info.get("presets") or [], "profile": _profile(camera)})
 
 
-@ptz_bp.post("/api/ptz/<camera_id>/preset/<int:preset>")
+@ptz_bp.post("/api/ptz/<camera_id>/preset/<preset>")
 def ptz_preset(camera_id, preset):
     camera, error = _guard(camera_id)
     if error:
         return error
     user, password = _creds(camera)
     try:
-        onvif.ptz_goto_preset(_endpoint(camera), user, password, preset)
+        onvif.ptz_goto_preset(_endpoint(camera), user, password, _profile(camera), str(preset))
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
     return jsonify({"ok": True})
 
 
-@ptz_bp.post("/api/ptz/<camera_id>/preset/<int:preset>/set")
+@ptz_bp.post("/api/ptz/<camera_id>/preset/<preset>/set")
 def ptz_set_preset(camera_id, preset):
     camera, error = _guard(camera_id)
     if error:
@@ -155,7 +169,7 @@ def ptz_set_preset(camera_id, preset):
     name = (request.get_json(silent=True) or {}).get("name") or f"Preset {preset}"
     user, password = _creds(camera)
     try:
-        onvif.ptz_set_preset(_endpoint(camera), user, password, preset, name)
+        onvif.ptz_set_preset(_endpoint(camera), user, password, _profile(camera), str(preset), name)
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)[:200]}), 502
     return jsonify({"ok": True})

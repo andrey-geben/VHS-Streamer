@@ -149,7 +149,7 @@ function dropCamera(event, zone) {
           <td>{{ d.name }}<div class="tv-muted">id {{ d.id }}</div></td>
           <td>{{ d.apartment }}</td>
           <td>{{ d.floor }}</td>
-          <td>{% if d.last_seen %}{{ d.last_seen|int }}{% else %}—{% endif %}</td>
+          <td>{% if d.last_seen_text %}{{ d.last_seen_text }}{% if d.stale %} <span class="tv-badge off">давно</span>{% endif %}{% else %}—{% endif %}</td>
           <td>{% if d.revoked %}<span class="tv-badge off">отозван</span>{% else %}<span class="tv-badge">активен</span>{% endif %}</td>
           <td>{% if not d.revoked %}<button class="ghost" type="button" data-revoke-device="{{ d.id }}">Отозвать</button>{% endif %}</td>
         </tr>

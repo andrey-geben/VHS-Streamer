@@ -350,6 +350,9 @@ def tv_admin_page():
         db.execute("UPDATE tv_devices SET invite_id=NULL WHERE invite_id IN (SELECT id FROM tv_invites WHERE revoked=1)")
         db.execute("DELETE FROM tv_invites WHERE revoked=1")
         db.execute("DELETE FROM tv_devices WHERE revoked=1")
+        now = time.time()
+        db.execute("DELETE FROM tv_invites WHERE expires_at IS NOT NULL AND expires_at < ? AND devices_used=0", (now,))
+        db.execute("DELETE FROM tv_devices WHERE last_seen IS NOT NULL AND last_seen < ?", (now - 90 * 86400,))
         invites = [dict(r) for r in db.execute(
             "SELECT * FROM tv_invites ORDER BY id DESC"
         ).fetchall()]
@@ -382,6 +385,14 @@ def tv_admin_page():
         s for s in (_cfg().get("streams") or []) if s.get("enabled", True)
     ]
 
+    for device in devices:
+        seen = device.get("last_seen")
+        if seen:
+            device["last_seen_text"] = time.strftime("%d.%m.%Y %H:%M", time.localtime(float(seen)))
+            device["stale"] = (time.time() - float(seen)) > 30 * 86400
+        else:
+            device["last_seen_text"] = "не была в сети"
+            device["stale"] = True
     return render_template(
         "tv_admin.html",
         groups=groups,

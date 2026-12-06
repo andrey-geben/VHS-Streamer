@@ -1579,3 +1579,43 @@ if __name__ == "__main__":
 
         logger.info("Сервер остановлен")
 
+
+
+# ======================================================================
+#  Страница приветствия (публичная, без авторизации)
+# ======================================================================
+@app.route("/welcome")
+def welcome_page():
+    config = load_config()
+    welcome = config.get("welcome") or {}
+    branding = config.get("branding") or {}
+    user = getattr(g, "user", None)
+    return render_template(
+        "welcome.html",
+        welcome=welcome,
+        branding=branding,
+        user=user,
+        is_admin=bool(user and getattr(user, "role", "") == "admin"),
+    )
+
+
+@app.route("/welcome/save", methods=["POST"])
+@auth_mod.admin_required
+def welcome_save():
+    import yaml
+
+    config = load_config()
+    features = [
+        line.strip()
+        for line in (request.form.get("features") or "").splitlines()
+        if line.strip()
+    ]
+    config["welcome"] = {
+        "object_name": (request.form.get("object_name") or "").strip(),
+        "object_note": (request.form.get("object_note") or "").strip(),
+        "description": (request.form.get("description") or "").strip(),
+        "features": features,
+    }
+    with open(CONFIG_PATH, "w", encoding="utf-8") as handle:
+        yaml.safe_dump(config, handle, allow_unicode=True, sort_keys=False)
+    return redirect(url_for("welcome_page"))

@@ -1791,6 +1791,7 @@ def settings_2fa():
 @app.route("/streams/diagnostics")
 @auth_mod.admin_required
 def stream_diagnostics():
+    from tv_api import _mask_source
     import requests as _requests
 
     paths = []
@@ -1808,7 +1809,7 @@ def stream_diagnostics():
         cameras.append({
             "id": camera.get("id"),
             "name": camera.get("name"),
-            "source": camera.get("source"),
+            "source": _mask_source(camera.get("source") or ""),
             "raw_readers": readers.get(raw, 0),
         })
     return render_template("stream_diagnostics.html", paths=paths, cameras=cameras)

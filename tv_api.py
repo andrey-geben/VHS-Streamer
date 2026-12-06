@@ -117,6 +117,15 @@ def _cfg() -> dict:
     return current_app.config.get("APP_CONFIG", {}) or {}
 
 
+def _mask_source(source: str) -> str:
+    """Скрыть логин/пароль в RTSP-адресе для интерфейса."""
+    import re as _re
+
+    value = str(source or "")
+    return _re.sub(r"(?<=//)[^/@:]+:[^/@]+@", "***:***@", value)
+
+
+
 def _camera_allowed(camera: dict, floor: int) -> bool:
     if camera.get("enabled") is False:
         return False
@@ -354,6 +363,7 @@ def tv_admin_page():
             stream_counts[cam_id] = stream_counts.get(cam_id, 0) + 1
     for camera in _cfg().get("cameras", []) or []:
         item = dict(camera)
+        item["source"] = _mask_source(camera.get("source") or "")
         item["streams_count"] = stream_counts.get(str(camera.get("id") or ""), 0)
         cameras.append(item)
     with _db() as db:

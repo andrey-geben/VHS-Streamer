@@ -125,4 +125,34 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
   });
 });
 </script>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Группы ТВ</h2>
+    <p class="muted">Группа задаёт, какие дубли видит приставка и из каких сетей ей можно подключаться.</p>
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_group') }}">
+        <label>Номер группы<input name="floor" type="number" min="0" max="100" value="1" required></label>
+        <label>Название<input name="name" placeholder="Подъезд 1"></label>
+        <label class="full">Разрешённые сети (CIDR через запятую)<input name="networks" placeholder="192.168.1.0/24, 10.10.0.0/24"></label>
+        <label class="full">Примечание<input name="note"></label>
+        <div class="full"><button class="btn" type="submit">Сохранить группу</button></div>
+    </form>
+
+    {% for g in groups %}
+    <div class="tv-card" style="margin-top:12px">
+        <b>{{ g.name or 'Группа' }} №{{ g.floor }}</b>
+        <div class="muted">{{ g.networks or 'сети не ограничены' }}{% if g.note %} · {{ g.note }}{% endif %}</div>
+        <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_group_streams', floor=g.floor) }}">
+            {% for s in all_streams %}
+            <label class="full" style="display:flex;gap:8px;align-items:center">
+                <input type="checkbox" name="path" value="{{ s.path }}" {% if s.path in (group_streams.get(g.floor) or []) %}checked{% endif %}>
+                {{ s.path }} (камера {{ s.camera_id }})
+            </label>
+            {% endfor %}
+            <div class="full"><button class="btn" type="submit">Сохранить потоки группы</button></div>
+        </form>
+    </div>
+    {% else %}
+    <p class="muted">Групп пока нет — создайте первую.</p>
+    {% endfor %}
+</section>
 {% endblock %}

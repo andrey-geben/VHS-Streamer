@@ -50,6 +50,21 @@ CREATE TABLE IF NOT EXISTS tv_devices (
 );
 """
 
+
+GROUPS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS tv_groups (
+    floor INTEGER PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    networks TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS tv_group_streams (
+    floor INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    PRIMARY KEY (floor, path)
+);
+"""
+
 _MAX_CAMERAS = 16
 
 
@@ -62,6 +77,10 @@ def _db():
 def _init():
     with _db() as db:
         db.executescript(SCHEMA)
+        db.executescript(GROUPS_SCHEMA)
+        columns = [row["name"] for row in db.execute("PRAGMA table_info(tv_devices)")]
+        if "ip" not in columns:
+            db.execute("ALTER TABLE tv_devices ADD COLUMN ip TEXT NOT NULL DEFAULT ''")
 
 
 _init()
@@ -92,16 +111,28 @@ def _camera_allowed(camera: dict, floor: int) -> bool:
         return False
 
 
+def _group_streams(floor: int) -> set[str]:
+    with _db() as db:
+        rows = db.execute("SELECT path FROM tv_group_streams WHERE floor=?", (floor,)).fetchall()
+    return {str(row["path"]).strip("/") for row in rows}
+
+
 def _allowed_cameras(floor: int) -> list[dict]:
     cfg = _cfg()
     streams = {}
     for stream in cfg.get("streams", []) or []:
         if stream.get("enabled", True) and stream.get("camera_id"):
             streams.setdefault(str(stream["camera_id"]), []).append(stream)
+    mapped = _group_streams(floor)
     result = []
     for camera in cfg.get("cameras", []) or []:
         if not _camera_allowed(camera, floor):
-            continue
+            if not mapped:
+                continue
+            camera_id_check = str(camera.get("id") or "")
+            paths = {str(s.get("path") or "").strip("/") for s in streams.get(camera_id_check, [])}
+            if not (paths & mapped):
+                continue
         camera_id = str(camera.get("id") or "")
         if not camera_id:
             continue
@@ -264,8 +295,21 @@ def tv_admin_page():
         item = dict(camera)
         item["streams_count"] = stream_counts.get(str(camera.get("id") or ""), 0)
         cameras.append(item)
+    with _db() as db:
+        groups = [dict(r) for r in db.execute("SELECT * FROM tv_groups ORDER BY floor").fetchall()]
+        mappings = {}
+        for row in db.execute("SELECT floor, path FROM tv_group_streams").fetchall():
+            mappings.setdefault(int(row["floor"]), []).append(str(row["path"]))
+    group_streams = mappings
+    all_streams = [
+        s for s in (_cfg().get("streams") or []) if s.get("enabled", True)
+    ]
+
     return render_template(
         "tv_admin.html",
+        groups=groups,
+        group_streams=group_streams,
+        all_streams=all_streams,
         cameras=cameras,
         invites=invites,
         devices=devices,
@@ -273,6 +317,34 @@ def tv_admin_page():
         message=request.args.get("message", ""),
     )
 
+
+
+
+@tv_bp.post("/tv/groups")
+@auth_mod.admin_required
+def tv_save_group():
+    floor = max(0, int(request.form.get("floor") or 1))
+    name = (request.form.get("name") or f"Группа {floor}").strip()[:80]
+    networks = (request.form.get("networks") or "").strip()[:300]
+    note = (request.form.get("note") or "").strip()[:300]
+    with _db() as db:
+        db.execute(
+            "INSERT INTO tv_groups (floor, name, networks, note) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(floor) DO UPDATE SET name=excluded.name, networks=excluded.networks, note=excluded.note",
+            (floor, name, networks, note),
+        )
+    return redirect(url_for("tv.tv_admin_page"))
+
+
+@tv_bp.post("/tv/groups/<int:floor>/streams")
+@auth_mod.admin_required
+def tv_save_group_streams(floor: int):
+    paths = [p.strip("/") for p in request.form.getlist("path") if p.strip()]
+    with _db() as db:
+        db.execute("DELETE FROM tv_group_streams WHERE floor=?", (floor,))
+        for path in paths:
+            db.execute("INSERT OR IGNORE INTO tv_group_streams (floor, path) VALUES (?, ?)", (floor, path))
+    return redirect(url_for("tv.tv_admin_page"))
 
 @tv_bp.post("/tv/invites")
 @auth_mod.admin_required
@@ -375,8 +447,8 @@ def tv_pair():
             return jsonify({"error": "code already used"}), 409
         token = secrets.token_urlsafe(32)
         db.execute(
-            "INSERT INTO tv_devices (token_hash, name, apartment, floor, invite_id, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tv_devices (token_hash, name, apartment, floor, invite_id, created_at, ip) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (_hash_token(token), device_name, invite["apartment"] or "",
              int(invite["floor"]), invite["id"], time.time()),
         )

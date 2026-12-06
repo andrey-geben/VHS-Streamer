@@ -357,6 +357,10 @@ def tv_pair():
     data = request.get_json(silent=True) or {}
     code = str(data.get("code") or "").strip().upper()
     device_name = str(data.get("device_name") or "Android TV").strip()[:120]
+    from security import is_local_client
+
+    if not is_local_client():
+        return jsonify({"error": "pairing allowed from local network only"}), 403
     if not code:
         return jsonify({"error": "code required"}), 400
     with _db() as db:
@@ -492,7 +496,7 @@ def tv_app_version():
     """Версия ТВ-приложения и ссылка на APK для автообновления."""
     from pathlib import Path
 
-    version = "0.1.2"
+    version = "0.1.3"
     cfg = _cfg().get("tv") or {}
     if isinstance(cfg, dict) and cfg.get("app_version"):
         version = str(cfg["app_version"])

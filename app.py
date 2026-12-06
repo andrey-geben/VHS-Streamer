@@ -677,6 +677,11 @@ app = Flask(
     static_url_path="/static",
 )
 app.secret_key = server_cfg.get("secret_key", "dev-secret-change-me")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    REMEMBER_COOKIE_HTTPONLY=True,
+)
 app.config["APP_CONFIG"] = config
 app.permanent_session_lifetime = timedelta(
     hours=int(security_cfg.get("session_lifetime_hours", 24))
@@ -818,11 +823,19 @@ def login():
     if request.method == "POST":
         u = request.form.get("username", "")
         p = request.form.get("password", "")
+        import security
+        if security.too_many_failures():
+            return render_template(
+                "login.html",
+                error="Слишком много попыток входа. Подождите 15 минут.",
+            ), 429
         if auth_mod.do_login(u, p):
+            security.note_success(u)
             response = redirect(request.args.get("next") or url_for("index"))
             user = session.get("user") or {}
             secret = (config.get("security", {}) or {}).get("sso_secret", "")
             return auth_mod.vhs_sso.set_cookie(response, secret, user.get("username", u), user.get("role", "admin"))
+        security.note_failure(u)
         error = "Неверный логин или пароль"
     return render_template("login.html", error=error)
 
@@ -1563,6 +1576,13 @@ if __name__ == "__main__":
         onvif_thread.start()
     else:
         logger.info("ONVIF-прокси выключен")
+    # ---- Защита веб-слоя ----
+    try:
+        import security
+        security.install(app)
+    except Exception as _sec_exc:  # noqa: BLE001
+        logger.warning("Модуль безопасности не подключён: %s", _sec_exc)
+
     # ---- Запуск и корректное завершение ----
     try:
         import tv_discovery

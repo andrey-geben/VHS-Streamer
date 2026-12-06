@@ -365,6 +365,11 @@ def tv_admin_page():
         item = dict(camera)
         item["source"] = _mask_source(camera.get("source") or "")
         item["streams_count"] = stream_counts.get(str(camera.get("id") or ""), 0)
+        item["tv_streams"] = [
+            str(stream.get("path") or "") for stream in (_cfg().get("streams") or [])
+            if str(stream.get("camera_id") or "") == str(camera.get("id") or "")
+            and stream.get("enabled", True)
+        ]
         cameras.append(item)
     with _db() as db:
         groups = [dict(r) for r in db.execute("SELECT * FROM tv_groups ORDER BY floor").fetchall()]

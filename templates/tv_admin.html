@@ -248,7 +248,8 @@ document.querySelectorAll("[data-revoke-device]").forEach((button) => {
     {% for c in cameras %}
     <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_camera_meta') }}" style="margin-bottom:8px;border-bottom:1px solid #1c2b37;padding-bottom:8px">
         <input type="hidden" name="id" value="{{ c.id }}">
-        <div class="full"><b>{{ c.id }}</b> · {{ c.source }}</div>
+        <div class="full"><b>{{ c.id }}</b> · источник (raw, только сервер): <code>{{ c.source }}</code></div>
+        <div class="full muted" style="font-size:10px">дубль для ТВ: {% if c.tv_streams %}<code>{{ c.tv_streams|join(', ') }}</code>{% else %}не создан{% endif %}</div>
         <label>Название<input name="name" value="{{ c.name or '' }}" placeholder="Вход в подъезд"></label>
         <label>Тип / помещение<select name="location">{% for loc in locations %}<option value="{{ loc.name }}" {% if c.location == loc.name %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}</select></label>
         <label>Группа-этаж<input name="floor" type="number" value="{{ c.floor if c.floor is not none else '' }}" placeholder="1"></label>

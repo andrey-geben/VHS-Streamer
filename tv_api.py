@@ -126,17 +126,30 @@ def _mask_source(source: str) -> str:
 
 
 
-def _camera_allowed(camera: dict, floor: int) -> bool:
+def _camera_allowed(camera: dict, floor: int, section: str = "") -> bool:
+    """Трёхслойная видимость: 1 — весь объект, 2 — уровень, 3 — уровень + группа."""
     if camera.get("enabled") is False:
         return False
-    if camera.get("shared"):
-        return True
     if str(camera.get("location") or "indoor").lower() == "outdoor":
         return True
+    scope = camera.get("scope")
+    if scope is None:
+        scope = 1 if camera.get("shared") else 2
     try:
-        return int(camera.get("floor") or 0) == int(floor)
+        scope = int(scope)
     except (TypeError, ValueError):
+        scope = 2
+    if scope <= 1:
+        return True
+    try:
+        same_level = int(camera.get("floor") or 0) == int(floor)
+    except (TypeError, ValueError):
+        same_level = False
+    if not same_level:
         return False
+    if scope == 2:
+        return True
+    return str(camera.get("level3") or "").strip().lower() == str(section or "").strip().lower()
 
 
 def _group_streams(floor: int) -> set[str]:
@@ -145,7 +158,7 @@ def _group_streams(floor: int) -> set[str]:
     return {str(row["path"]).strip("/") for row in rows}
 
 
-def _allowed_cameras(floor: int) -> list[dict]:
+def _allowed_cameras(floor: int, section: str = "") -> list[dict]:
     cfg = _cfg()
     streams = {}
     for stream in cfg.get("streams", []) or []:
@@ -450,7 +463,15 @@ def tv_save_camera_meta():
             continue
         camera["name"] = (request.form.get("name") or camera.get("name") or camera_id).strip()[:80]
         camera["location"] = (request.form.get("location") or "").strip()[:40]
-        camera["shared"] = bool(request.form.get("shared"))
+        try:
+            if request.form.get("scope_all"):
+                camera["scope"] = 1
+            else:
+                camera["scope"] = 3 if (request.form.get("level3") or "").strip() else 2
+        except (TypeError, ValueError):
+            camera["scope"] = 2
+        camera["level3"] = (request.form.get("level3") or "").strip()
+        camera["shared"] = camera["scope"] == 1
         home_preset = (request.form.get("home_preset") or "").strip()
         camera["ptz_home_preset"] = home_preset
         presets = [x.strip() for x in (request.form.get("cruise_presets") or "").split(",") if x.strip()]
@@ -643,9 +664,10 @@ def tv_create_invite():
     with _db() as db:
         try:
             db.execute(
-                "INSERT INTO tv_invites (code, floor, apartment, max_devices, created_at, expires_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (code, floor, apartment, max_devices, time.time(), time.time() + days * 86400),
+                "INSERT INTO tv_invites (code, floor, apartment, max_devices, created_at, expires_at, section) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (code, floor, apartment, max_devices, time.time(), time.time() + days * 86400,
+                 (request.form.get("section") or "").strip()),
             )
         except sqlite3.IntegrityError:
             return redirect(url_for("tv.tv_admin_page", message=f"Код {code} уже существует."))
@@ -678,9 +700,10 @@ def tv_create_invite_api():
     with _db() as db:
         try:
             db.execute(
-                "INSERT INTO tv_invites (code, floor, apartment, max_devices, created_at, expires_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (code, floor, apartment, max_devices, time.time(), time.time() + days * 86400),
+                "INSERT INTO tv_invites (code, floor, apartment, max_devices, created_at, expires_at, section) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (code, floor, apartment, max_devices, time.time(), time.time() + days * 86400,
+                 (request.form.get("section") or "").strip()),
             )
         except sqlite3.IntegrityError:
             return jsonify({"error": "code already exists"}), 409
@@ -729,10 +752,11 @@ def tv_pair():
             return jsonify({"error": "network not allowed for this group"}), 403
         token = secrets.token_urlsafe(32)
         db.execute(
-            "INSERT INTO tv_devices (token_hash, name, apartment, floor, invite_id, created_at, ip) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tv_devices (token_hash, name, apartment, floor, invite_id, created_at, ip, section) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (_hash_token(token), device_name, invite["apartment"] or "",
-             int(invite["floor"]), invite["id"], time.time(), request.remote_addr or ""),
+             int(invite["floor"]), invite["id"], time.time(), request.remote_addr or "",
+             (invite["section"] if "section" in invite.keys() else "") or ""),
         )
         db.execute(
             "UPDATE tv_invites SET devices_used=devices_used+1 WHERE id=?",
@@ -774,7 +798,7 @@ def tv_selection():
     if not device:
         return jsonify({"error": "unauthorized"}), 401
     data = request.get_json(silent=True) or {}
-    allowed = {c["id"] for c in _allowed_cameras(int(device["floor"])) if c["has_stream"]}
+    allowed = {c["id"] for c in _allowed_cameras(int(device["floor"]), str(device.get("section") or "")) if c["has_stream"]}
     raw = data.get("camera_ids") or []
     selected = [str(v) for v in raw if str(v) in allowed]
     selected = list(dict.fromkeys(selected))[:_MAX_CAMERAS]
@@ -791,7 +815,7 @@ def tv_events():
     device = _device_from_request()
     if not device:
         return jsonify({"error": "unauthorized"}), 401
-    allowed = {c["id"] for c in _allowed_cameras(int(device["floor"]))}
+    allowed = {c["id"] for c in _allowed_cameras(int(device["floor"]), str(device.get("section") or ""))}
     since = request.args.get("since_ts", 0, type=float) or 0
     return jsonify({"events": _event_rows(since, allowed)})
 
@@ -801,7 +825,7 @@ def tv_events_stream():
     device = _device_from_request()
     if not device:
         return jsonify({"error": "unauthorized"}), 401
-    allowed = {c["id"] for c in _allowed_cameras(int(device["floor"]))}
+    allowed = {c["id"] for c in _allowed_cameras(int(device["floor"]), str(device.get("section") or ""))}
     since = request.args.get("since_ts", 0, type=float) or 0
 
     @stream_with_context
@@ -837,7 +861,7 @@ def tv_media_auth():
         path = path[len("/media/hls"):]
     allowed_paths = {
         str(c.get("path") or "").rstrip("/")
-        for c in _allowed_cameras(int(device["floor"]))
+        for c in _allowed_cameras(int(device["floor"]), str(device.get("section") or ""))
         if c.get("path")
     }
     if any(path.startswith(p + "/") or path == p for p in allowed_paths):

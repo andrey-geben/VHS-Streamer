@@ -727,6 +727,11 @@ app.register_blueprint(diagnostics_bp)
 app.register_blueprint(integration_bp)
 app.register_blueprint(tv_bp)
 try:
+    from ptz_api import ptz_bp
+    app.register_blueprint(ptz_bp)
+except Exception as _ptz_exc:  # noqa: BLE001
+    logger.warning("PTZ не подключён: %s", _ptz_exc)
+try:
     from webauthn_api import webauthn_bp
     app.register_blueprint(webauthn_bp)
 except Exception as _wa_exc:  # noqa: BLE001

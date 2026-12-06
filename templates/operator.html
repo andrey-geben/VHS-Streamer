@@ -37,6 +37,15 @@ dialog h2{margin:0 0 10px;color:#49c6d4}
         <div class="cam-card">
             <video class="cam-preview op-player" data-src="{{ url_for('tv.tv_hls_proxy', subpath=stream.path ~ '/index.m3u8') }}"
                    controls muted autoplay playsinline></video>
+            <div class="cam-ptz" data-camera="{{ stream.camera_id }}" style="display:flex;gap:6px;justify-content:center;padding:8px;flex-wrap:wrap">
+                <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',0,1)">▲</button>
+                <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',-1,0)">◀</button>
+                <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',1,0)">▶</button>
+                <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',0,-1)">▼</button>
+                <button class="mosaic-btn" onclick="ptzHome('{{ stream.camera_id }}')">Домой</button>
+                <button class="mosaic-btn" onclick="loadPresets('{{ stream.camera_id }}')">Пресеты</button>
+                <select class="mosaic-btn" id="presets-{{ stream.camera_id }}" onchange="gotoPreset('{{ stream.camera_id }}', this.value)"><option>—</option></select>
+            </div>
             <div class="cam-overlay">
                 <span class="cam-name">{{ stream.title or stream.camera_id }}</span>
                 <span class="cam-loc">{{ stream.location or '' }}</span>
@@ -64,6 +73,35 @@ dialog h2{margin:0 0 10px;color:#49c6d4}
 
 <script src="{{ url_for('static', filename='js/hls.min.js') }}"></script>
 <script>
+function ptzMove(camera, x, y) {
+    fetch('/api/ptz/' + camera + '/move', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({x: x, y: y, zoom: 0})
+    }).then(function (r) { if (!r.ok) return r.json().then(function (d) { alert(d.error || 'PTZ недоступен'); }); })
+      .then(function () { setTimeout(function () {
+          fetch('/api/ptz/' + camera + '/stop', {method: 'POST'});
+      }, 350); });
+}
+function ptzHome(camera) {
+    fetch('/api/ptz/' + camera + '/home', {method: 'POST'})
+        .then(function (r) { if (!r.ok) return r.json().then(function (d) { alert(d.error || 'PTZ недоступен'); }); });
+}
+function loadPresets(camera) {
+    fetch('/api/ptz/' + camera + '/presets').then(function (r) { return r.json(); }).then(function (data) {
+        var select = document.getElementById('presets-' + camera);
+        select.innerHTML = '<option value="">—</option>';
+        (data.presets || []).forEach(function (item) {
+            var option = document.createElement('option');
+            option.value = item.token || item.name;
+            option.textContent = item.name || item.token;
+            select.appendChild(option);
+        });
+    }).catch(function () { alert('Пресеты недоступны'); });
+}
+function gotoPreset(camera, preset) {
+    if (!preset) return;
+    fetch('/api/ptz/' + camera + '/preset/' + encodeURIComponent(preset), {method: 'POST'});
+}
 document.querySelectorAll('.op-player').forEach(function (video) {
     var src = video.dataset.src;
     if (window.Hls && Hls.isSupported()) {

@@ -7,7 +7,7 @@ import time
 from collections import defaultdict, deque
 from urllib.parse import urlparse
 
-from flask import Response, request
+from flask import Response, redirect, request
 
 log = logging.getLogger("security")
 
@@ -56,8 +56,20 @@ def note_success(username: str) -> None:
     log.info("SECURITY login ok ip=%s user=%s", ip, username)
 
 
-def install(app) -> None:
-    """Подключить заголовки безопасности и CSRF-проверку источника."""
+def install(app, mode: str = "lan") -> None:
+    """Подключить заголовки безопасности, CSRF и правила режима сети."""
+
+    @app.before_request
+    def _enforce_https():
+        if mode != "internet":
+            return None
+        if request.is_secure:
+            return None
+        if request.headers.get("X-Forwarded-Proto", "").lower() == "https":
+            return None
+        host = (request.host or "").split(":")[0]
+        port = app.config.get("HTTPS_PORT") or 8443
+        return redirect(f"https://{host}:{port}{request.full_path}".rstrip("?"), code=301)
 
     @app.before_request
     def _check_origin():

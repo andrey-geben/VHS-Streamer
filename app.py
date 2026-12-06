@@ -701,6 +701,10 @@ app.config["EVENTS_MANAGER"] = events_manager
 app.config["LOOPBACK_URLS"] = loopback_urls
 app.config["MOTION_DETECTOR_MGR"] = motion_detector_mgr
 app.config["SESSION_COOKIE_NAME"] = "vhs_streamer_session"
+DEPLOYMENT_MODE = str((server_cfg.get("mode") or "lan")).lower()
+app.config["DEPLOYMENT_MODE"] = DEPLOYMENT_MODE
+app.config["SESSION_COOKIE_SECURE"] = DEPLOYMENT_MODE == "internet"
+app.config["HTTPS_PORT"] = int(((server_cfg.get("https") or {}).get("port")) or 8443)
 
 app.register_blueprint(settings_bp)
 app.register_blueprint(onvif_bp)
@@ -1570,14 +1574,14 @@ if https_cfg.get("enabled"):
 
         def _serve_https():
             server = make_server(
-                host, https_port, app,
+                (server_cfg.get("host") or "0.0.0.0"), https_port, app,
                 ssl_context=(str(cert_path), str(key_path)),
                 threaded=True,
             )
             server.serve_forever()
 
         threading.Thread(target=_serve_https, daemon=True, name="https").start()
-        logger.info("HTTPS запущен: https://%s:%s", host, https_port)
+        logger.info("HTTPS запущен на порту %s", https_port)
     except Exception as _tls_exc:  # noqa: BLE001
         logger.warning("HTTPS не запущен: %s", _tls_exc)
 
@@ -1660,7 +1664,7 @@ if __name__ == "__main__":
     # ---- Защита веб-слоя ----
     try:
         import security
-        security.install(app)
+        security.install(app, mode=DEPLOYMENT_MODE)
     except Exception as _sec_exc:  # noqa: BLE001
         logger.warning("Модуль безопасности не подключён: %s", _sec_exc)
 

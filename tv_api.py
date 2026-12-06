@@ -349,6 +349,7 @@ def tv_admin_page():
     with _db() as db:
         db.execute("UPDATE tv_devices SET invite_id=NULL WHERE invite_id IN (SELECT id FROM tv_invites WHERE revoked=1)")
         db.execute("DELETE FROM tv_invites WHERE revoked=1")
+        db.execute("DELETE FROM tv_devices WHERE revoked=1")
         invites = [dict(r) for r in db.execute(
             "SELECT * FROM tv_invites ORDER BY id DESC"
         ).fetchall()]

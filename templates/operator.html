@@ -15,9 +15,22 @@
 .cam-overlay{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(180deg,transparent,rgba(3,9,13,.85));padding:22px 10px 8px}
 .cam-name{font-size:12px;color:#dceff5;font-weight:600}
 .cam-loc{font-size:10px;color:#8ba6b2}
-.cam-joystick{position:absolute;right:8px;top:8px;z-index:3;width:30px;height:30px;border-radius:50%;border:1px solid #2a4152;background:rgba(5,13,19,.75);color:#9fc3cf;font-size:14px;line-height:1;cursor:pointer}
-.cam-joystick:hover{border-color:#49c6d4;color:#fff}
-.mosaic-legend{color:#8ba6b2;font-size:11px;margin-top:10px}
+
+/* PTZ — как в мозаике администратора */
+.cam-ptz-btn{position:absolute;right:8px;top:8px;z-index:3;width:30px;height:30px;border-radius:6px;border:1px solid #2a4152;background:rgba(5,13,19,.75);color:#9fc3cf;font-size:14px;line-height:1;cursor:pointer}
+.cam-ptz-btn:hover{border-color:#49c6d4;color:#fff}
+.cam-ptz-panel{position:absolute;right:8px;top:44px;z-index:4;display:none;background:rgba(7,18,26,.96);border:1px solid #2a4152;border-radius:8px;padding:8px;width:196px}
+.cam-ptz-panel.open{display:block}
+.ptz-header{display:flex;align-items:center;justify-content:space-between;color:#8ba6b2;font-size:10px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.ptz-close{background:none;border:0;color:#8ba6b2;cursor:pointer;font-size:12px}
+.ptz-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.ptz-b{background:#0c1b25;border:1px solid #2a4152;color:#dceff5;border-radius:4px;padding:6px 0;font-size:13px;cursor:pointer}
+.ptz-b:hover{border-color:#49c6d4}
+.ptz-home{color:#e5c76b}
+.ptz-zoom{display:flex;gap:4px;margin-top:6px}
+.ptz-zoom .ptz-b{flex:1}
+.ptz-extra{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.ptz-extra button,.ptz-extra select{flex:1;background:#0c1b25;border:1px solid #2a4152;color:#9fc3cf;border-radius:4px;font-size:10px;padding:4px}
 dialog{border:1px solid #2a4152;border-radius:12px;background:#0d1b25;color:#dceff5;max-width:620px;padding:22px}
 dialog::backdrop{background:rgba(3,9,13,.7)}
 dialog h2{margin:0 0 10px;color:#49c6d4}
@@ -39,18 +52,42 @@ dialog h2{margin:0 0 10px;color:#49c6d4}
         <div class="cam-card">
             <video class="cam-preview op-player" data-src="{{ url_for('tv.tv_hls_proxy', subpath=stream.path ~ '/index.m3u8') }}"
                    controls muted autoplay playsinline></video>
-            <div class="cam-ptz" data-camera="{{ stream.camera_id }}" id="ptz-{{ stream.camera_id }}" style="display:none;gap:6px;justify-content:center;padding:8px;flex-wrap:wrap">
-                <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',0,1)">▲</button>
-                <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',-1,0)">◀</button>
-                <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',1,0)">▶</button>
-                <button class="mosaic-btn" onclick="ptzMove('{{ stream.camera_id }}',0,-1)">▼</button>
-                <button class="mosaic-btn" onclick="ptzHome('{{ stream.camera_id }}')">Домой</button>
-                <button class="mosaic-btn" onclick="loadPresets('{{ stream.camera_id }}')">Пресеты</button>
-                <button class="mosaic-btn" onclick="cruise('{{ stream.camera_id }}', true)">Круиз</button>
-                <button class="mosaic-btn" onclick="cruise('{{ stream.camera_id }}', false)">Стоп</button>
-                <select class="mosaic-btn" id="presets-{{ stream.camera_id }}" onchange="gotoPreset('{{ stream.camera_id }}', this.value)"><option>—</option></select>
+
+            <button class="cam-ptz-btn" type="button" title="PTZ-управление"
+                    onclick="togglePtzPanel('{{ stream.camera_id }}')">🎮</button>
+
+            <div class="cam-ptz-panel" id="ptz-panel-{{ stream.camera_id }}">
+                <div class="ptz-header">
+                    <span>PTZ</span>
+                    <button type="button" class="ptz-close" onclick="togglePtzPanel('{{ stream.camera_id }}')">✕</button>
+                </div>
+                <div class="ptz-grid">
+                    <button type="button" class="ptz-b" data-dir="nw">↖</button>
+                    <button type="button" class="ptz-b" data-dir="n">↑</button>
+                    <button type="button" class="ptz-b" data-dir="ne">↗</button>
+                    <button type="button" class="ptz-b" data-dir="w">←</button>
+                    <button type="button" class="ptz-b ptz-home" data-dir="home" title="Исходное положение">⌂</button>
+                    <button type="button" class="ptz-b" data-dir="e">→</button>
+                    <button type="button" class="ptz-b" data-dir="sw">↙</button>
+                    <button type="button" class="ptz-b" data-dir="s">↓</button>
+                    <button type="button" class="ptz-b" data-dir="se">↘</button>
+                </div>
+                <div class="ptz-zoom">
+                    <button type="button" class="ptz-b" data-zoom="1" title="Приблизить">＋</button>
+                    <button type="button" class="ptz-b" data-zoom="-1" title="Отдалить">−</button>
+                </div>
+                <div class="ptz-extra">
+                    <button type="button" onclick="loadPresets('{{ stream.camera_id }}')">Пресеты</button>
+                    <select id="presets-{{ stream.camera_id }}" onchange="gotoPreset('{{ stream.camera_id }}', this.value)">
+                        <option value="">—</option>
+                    </select>
+                </div>
+                <div class="ptz-extra">
+                    <button type="button" onclick="cruise('{{ stream.camera_id }}', true)">Круиз</button>
+                    <button type="button" onclick="cruise('{{ stream.camera_id }}', false)">Стоп</button>
+                </div>
             </div>
-            <button class="cam-joystick" type="button" title="Управление PTZ" onclick="togglePtz('{{ stream.camera_id }}')">🕹</button>
+
             <div class="cam-overlay">
                 <span class="cam-name">{{ stream.title or stream.camera_id }}</span>
                 <span class="cam-loc">{{ stream.location or '' }}</span>
@@ -78,19 +115,49 @@ dialog h2{margin:0 0 10px;color:#49c6d4}
 
 <script src="{{ url_for('static', filename='js/hls.min.js') }}"></script>
 <script>
-function ptzMove(camera, x, y) {
+var PTZ_DIRS = {
+    nw: [-1, 1], n: [0, 1], ne: [1, 1],
+    w: [-1, 0], e: [1, 0],
+    sw: [-1, -1], s: [0, -1], se: [1, -1]
+};
+
+document.querySelectorAll('.cam-card').forEach(function (card) {
+    var camera = card.querySelector('.cam-ptz-panel') ? card.querySelector('.cam-ptz-panel').id.replace('ptz-panel-', '') : '';
+    card.querySelectorAll('.ptz-b').forEach(function (button) {
+        button.addEventListener('click', function () {
+            if (button.dataset.dir === 'home') { ptzHome(camera); return; }
+            if (button.dataset.dir) {
+                var dir = PTZ_DIRS[button.dataset.dir] || [0, 0];
+                ptzMove(camera, dir[0], dir[1]);
+            }
+            if (button.dataset.zoom) { ptzMove(camera, 0, 0, Number(button.dataset.zoom) * 0.5); }
+        });
+    });
+});
+
+function togglePtzPanel(camera) {
+    var panel = document.getElementById('ptz-panel-' + camera);
+    if (!panel) return;
+    var open = panel.classList.contains('open');
+    document.querySelectorAll('.cam-ptz-panel.open').forEach(function (p) { p.classList.remove('open'); });
+    if (!open) { panel.classList.add('open'); }
+}
+
+function ptzMove(camera, x, y, zoom) {
     fetch('/api/ptz/' + camera + '/move', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({x: x, y: y, zoom: 0})
-    }).then(function (r) { if (!r.ok) return r.json().then(function (d) { alert(d.error || 'PTZ недоступен'); }); })
-      .then(function () { setTimeout(function () {
-          fetch('/api/ptz/' + camera + '/stop', {method: 'POST'});
-      }, 350); });
+        body: JSON.stringify({x: x, y: y, zoom: zoom || 0})
+    }).then(function (r) {
+        if (!r.ok) return r.json().then(function (d) { alert(d.error || 'PTZ недоступен'); });
+        setTimeout(function () { fetch('/api/ptz/' + camera + '/stop', {method: 'POST'}); }, 350);
+    });
 }
+
 function ptzHome(camera) {
     fetch('/api/ptz/' + camera + '/home', {method: 'POST'})
         .then(function (r) { if (!r.ok) return r.json().then(function (d) { alert(d.error || 'PTZ недоступен'); }); });
 }
+
 function loadPresets(camera) {
     fetch('/api/ptz/' + camera + '/presets').then(function (r) { return r.json(); }).then(function (data) {
         var select = document.getElementById('presets-' + camera);
@@ -103,18 +170,17 @@ function loadPresets(camera) {
         });
     }).catch(function () { alert('Пресеты недоступны'); });
 }
-function togglePtz(camera) {
-    var panel = document.getElementById('ptz-' + camera);
-    if (panel) { panel.style.display = panel.style.display === 'none' ? 'flex' : 'none'; }
-}
-function cruise(camera, start) {
-    fetch('/api/ptz/' + camera + '/cruise/' + (start ? 'start' : 'stop'), {method: 'POST'})
-        .then(function (r) { return r.json().then(function (d) { if (!r.ok) { alert(d.error || 'Круиз недоступен'); } }); });
-}
+
 function gotoPreset(camera, preset) {
     if (!preset) return;
     fetch('/api/ptz/' + camera + '/preset/' + encodeURIComponent(preset), {method: 'POST'});
 }
+
+function cruise(camera, start) {
+    fetch('/api/ptz/' + camera + '/cruise/' + (start ? 'start' : 'stop'), {method: 'POST'})
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok) { alert(d.error || 'Круиз недоступен'); } }); });
+}
+
 document.querySelectorAll('.op-player').forEach(function (video) {
     var src = video.dataset.src;
     if (window.Hls && Hls.isSupported()) {

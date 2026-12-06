@@ -109,6 +109,7 @@ dialog h2{margin:0;font-size:16px}
                 <button type="button" class="ptz-b" data-zoom="-1">−</button>
             </div>
             <div class="ptz-row">
+                <button type="button" onclick="savePreset()">Сохранить пресет</button>
                 <button type="button" onclick="loadPresets()">Пресеты</button>
                 <select id="presets-select" onchange="gotoPreset(this.value)"><option value="">—</option></select>
                 <button type="button" onclick="cruise(true)">Круиз</button>
@@ -284,6 +285,16 @@ function loadPresets() {
     }).catch(function () { alert('Пресеты недоступны'); });
 }
 
+function savePreset() {
+    var number = prompt('Номер пресета (1-10):', '2');
+    if (!number) return;
+    var name = prompt('Название пресета:', 'Позиция ' + number) || ('Позиция ' + number);
+    fetch('/api/ptz/' + currentCamera + '/preset/' + encodeURIComponent(number) + '/set', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: name})
+    }).then(function (r) { if (!r.ok) return r.json().then(function (d) { alert(d.error || 'Не удалось сохранить'); }); })
+      .then(function () { loadPresets(); });
+}
 function gotoPreset(preset) {
     if (!preset) return;
     fetch('/api/ptz/' + currentCamera + '/preset/' + encodeURIComponent(preset), {method: 'POST'});

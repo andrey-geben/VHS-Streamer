@@ -33,6 +33,15 @@ dialog::backdrop{background:rgba(3,9,13,.8)}
 .ptz-zoom .ptz-b{height:54px;font-size:26px}
 .ptz-row{display:block;width:100%}
 .ptz-row button,.ptz-row select{display:block;width:100%;box-sizing:border-box;height:44px;margin-top:6px;background:#0c1b25;border:1px solid #2a4152;color:#9fc3cf;border-radius:8px;font-size:12px;padding:0 10px}
+
+/* Перекрываем theme.css: селекторы специфичнее body .ptz-b */
+#ptz-modal .ptz-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}
+#ptz-modal .ptz-b{width:100%;height:64px;font-size:24px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0}
+#ptz-modal .ptz-zoom{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+#ptz-modal .ptz-zoom .ptz-b{height:54px;font-size:26px}
+#ptz-modal .ptz-row button,#ptz-modal .ptz-row select{display:block;width:100%;height:44px;box-sizing:border-box;margin-top:6px;border-radius:8px}
+#ptz-modal .ptz-panel{display:flex;flex-direction:column;gap:8px;width:100%}
+
 dialog .features{margin:0;padding-left:18px;color:#b9d3dc;font-size:13px}
 dialog h2{margin:0;font-size:16px}
 </style>

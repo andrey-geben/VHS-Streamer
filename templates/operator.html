@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Оператор — мозаика дублей{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Мозаика оператора</h1>
+    <p>Дубли потоков — те же, что смотрят телевизоры. Оригиналы камер доступны только администратору.</p>
+</div>
+
+<section class="panel">
+    <h2>Почему так</h2>
+    <ul class="features">
+        <li><b>Оригинал</b> (raw) — один входящий поток с камеры, его видит только сервер и веб-мозаика администратора.</li>
+        <li><b>Дубли</b> — перекодированные потоки для приставок и операторов; один дубль можно открыть много раз без повторного подключения к камере.</li>
+        <li>Каждый переход в «администратора» открывает лишние подключения к камере и увеличивает нагрузку на сервер. Выдавайте admin только тем, кому действительно нужны настройки.</li>
+        <li>Если у камеры уже есть другое подключение (NVR, телефон), входящий поток может ухудшаться — это ограничение камеры, а не сервера.</li>
+    </ul>
+</section>
+
+<section class="panel">
+    <h2>Потоки</h2>
+    <div id="mosaic" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px">
+        {% for stream in streams %}
+        <div>
+            <div class="muted" style="margin-bottom:4px">{{ stream.title or stream.camera_id }} · {{ stream.location or '—' }}</div>
+            <video class="op-player" data-src="{{ url_for('tv.tv_hls_proxy', subpath=stream.path ~ '/index.m3u8') }}"
+                   controls muted autoplay playsinline
+                   style="width:100%;background:#000;border-radius:8px"></video>
+        </div>
+        {% else %}
+        <p class="muted">Дубли не настроены.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<script src="{{ url_for('static', filename='js/hls.min.js') }}"></script>
+<script>
+document.querySelectorAll('.op-player').forEach(function (video) {
+    var src = video.dataset.src;
+    if (window.Hls && Hls.isSupported()) {
+        var hls = new Hls({ lowLatencyMode: false });
+        hls.loadSource(src);
+        hls.attachMedia(video);
+    } else {
+        video.src = src;
+    }
+});
+</script>
+{% endblock %}

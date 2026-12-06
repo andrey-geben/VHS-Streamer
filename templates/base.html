@@ -91,6 +91,7 @@
             aria-label="Открыть меню" aria-expanded="false">☰</button>
     <nav id="site-nav">
         <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Камеры</a>
+<a href="{{ url_for('operator_page') }}" class="{% if request.endpoint == 'operator_page' %}active{% endif %}">Оператор</a>
         {% if archive_available() %}
         <a href="{{ url_for('archive_page') }}" class="{% if request.endpoint == 'archive_page' %}active{% endif %}">Архив</a>
         {% else %}

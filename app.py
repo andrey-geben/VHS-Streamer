@@ -963,6 +963,9 @@ def health():
 @app.route("/cameras")
 @auth_mod.login_required
 def index():
+    role = (auth_mod.get_current_user() or {}).get("role", "viewer")
+    if role != "admin":
+        return redirect(url_for("operator_page"))
     # Фильтр по доступу: viewer видит только разрешённые камеры
     visible_cams = [
         c for c in cameras.values() if can_access_camera(c.id)
@@ -1522,6 +1525,26 @@ def welcome_save():
     with open(CONFIG_PATH, "w", encoding="utf-8") as handle:
         yaml.safe_dump(config, handle, allow_unicode=True, sort_keys=False)
     return redirect(url_for("welcome_page"))
+
+
+@app.route("/operator")
+@auth_mod.login_required
+def operator_page():
+    config_data = load_config()
+    streams = []
+    for stream in config_data.get("streams") or []:
+        if not stream.get("enabled", True):
+            continue
+        path = str(stream.get("path") or "").strip().strip("/")
+        if not path:
+            continue
+        streams.append({
+            "path": path,
+            "title": stream.get("title") or "",
+            "location": stream.get("location") or "",
+            "camera_id": stream.get("camera_id") or "",
+        })
+    return render_template("operator.html", streams=streams)
 
 @app.route("/")
 def root_page():

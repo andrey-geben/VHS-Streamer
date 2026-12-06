@@ -1500,13 +1500,13 @@ def welcome_page():
     config = load_config()
     welcome = config.get("welcome") or {}
     branding = config.get("branding") or {}
-    user = getattr(g, "user", None)
+    user = getattr(g, "user", None) or session.get("user")
     return render_template(
         "welcome.html",
         welcome=welcome,
         branding=branding,
         user=user,
-        is_admin=bool(user and getattr(user, "role", "") == "admin"),
+        is_admin=bool(user and (user.get("role") if isinstance(user, dict) else getattr(user, "role", "")) == "admin"),
     )
 
 

@@ -918,7 +918,7 @@ def health():
 # ======================================================================
 #  Главная
 # ======================================================================
-@app.route("/")
+@app.route("/cameras")
 @auth_mod.login_required
 def index():
     # Фильтр по доступу: viewer видит только разрешённые камеры
@@ -1479,6 +1479,13 @@ def welcome_save():
     }
     with open(CONFIG_PATH, "w", encoding="utf-8") as handle:
         yaml.safe_dump(config, handle, allow_unicode=True, sort_keys=False)
+    return redirect(url_for("welcome_page"))
+
+@app.route("/")
+def root_page():
+    """Стартовая страница: приветствие для гостя, камеры для вошедшего."""
+    if getattr(g, "user", None):
+        return redirect(url_for("index"))
     return redirect(url_for("welcome_page"))
 
 if __name__ == "__main__":

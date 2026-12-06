@@ -1553,6 +1553,35 @@ def system_updates_restart():
     updater.restart_service()
     return "restarting"
 
+# ---- HTTPS (самоподписанный сертификат) ----
+https_cfg = (server_cfg.get("https") or {}) if isinstance(server_cfg, dict) else {}
+if https_cfg.get("enabled"):
+    try:
+        import threading
+
+        import tls
+        from werkzeug.serving import make_server
+
+        cert_path, key_path = tls.ensure_certificate(
+            BASE_DIR / "certs" / "server.crt",
+            BASE_DIR / "certs" / "server.key",
+        )
+        https_port = int(https_cfg.get("port") or 8443)
+
+        def _serve_https():
+            server = make_server(
+                host, https_port, app,
+                ssl_context=(str(cert_path), str(key_path)),
+                threaded=True,
+            )
+            server.serve_forever()
+
+        threading.Thread(target=_serve_https, daemon=True, name="https").start()
+        logger.info("HTTPS запущен: https://%s:%s", host, https_port)
+    except Exception as _tls_exc:  # noqa: BLE001
+        logger.warning("HTTPS не запущен: %s", _tls_exc)
+
+
 if __name__ == "__main__":
     # ---- MJPEG-дублирование ----
     duplicator = None

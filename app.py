@@ -785,7 +785,7 @@ def setup_page():
     if not SETUP_REQUIRED or not SETUP_TOKEN:
         return redirect(url_for("login"))
     token = request.args.get("token") or request.form.get("token") or ""
-    if not secrets.compare_digest(token, SETUP_TOKEN):
+    if not secrets.compare_digest(str(token).encode("utf-8"), str(SETUP_TOKEN).encode("utf-8")):
         abort(403)
 
     error = None
@@ -1820,7 +1820,7 @@ def _integration_key_ok() -> bool:
     if not expected:
         return False
     supplied = (request.headers.get("X-VHS-Key") or "").strip()
-    return secrets.compare_digest(expected, supplied)
+    return secrets.compare_digest(str(expected).encode("utf-8"), str(supplied).encode("utf-8"))
 
 
 @app.get("/api/integration/events")

@@ -239,7 +239,7 @@ def _verify_credentials(creds: dict) -> bool:
 
         # PasswordText — сравнение в чистом виде
         if "PasswordText" in pass_type:
-            return hmac.compare_digest(password, u["password"])
+            return hmac.compare_digest(str(password).encode("utf-8"), str(u["password"]).encode("utf-8"))
 
         # PasswordDigest — base64(sha1(nonce + created + password))
         if "PasswordDigest" in pass_type:
@@ -255,7 +255,7 @@ def _verify_credentials(creds: dict) -> bool:
             expected = base64.b64encode(
                 hashlib.sha1(digest_input).digest()
             ).decode("ascii")
-            if hmac.compare_digest(password, expected):
+            if hmac.compare_digest(str(password).encode("utf-8"), str(expected).encode("utf-8")):
                 return True
             return False
 

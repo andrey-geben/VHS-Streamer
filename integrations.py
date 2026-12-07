@@ -23,7 +23,7 @@ def _integration_key_ok() -> bool:
     supplied = (
         request.headers.get("X-VHS-Key") or request.headers.get("X-API-Token") or ""
     ).strip()
-    return bool(expected) and hmac.compare_digest(expected, supplied)
+    return bool(expected) and hmac.compare_digest(str(expected).encode("utf-8"), str(supplied).encode("utf-8"))
 
 
 integration_bp = Blueprint("integrations", __name__)

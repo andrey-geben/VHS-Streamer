@@ -20,6 +20,7 @@ import uuid
 from datetime import datetime, timezone
 from xml.sax.saxutils import escape
 
+import onvif_client
 from flask import Blueprint, request, Response, current_app
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,15 @@ def _detect_operation(body_text: str) -> str:
         "PullMessages",
         "Renew",
         "Unsubscribe",
+        "ContinuousMove",
+        "RelativeMove",
+        "AbsoluteMove",
+        "GetStatus",
+        "GetPresets",
+        "GotoPreset",
+        "SetPreset",
+        "RemovePreset",
+        "Stop",
     )
     for op in operations:
         if f":{op}" in body_text or f"<{op}" in body_text:
@@ -889,6 +899,165 @@ _start_subscription_cleaner()
 # ======================================================================
 # Роутинг
 # ======================================================================
+
+
+# ======================================================================
+# PTZ Service — проксирование команд в камеру
+# ======================================================================
+def _ptz_context():
+    """Разбирает ProfileToken и возвращает (камера, устройство, профиль)."""
+    from urllib.parse import urlparse
+
+    text = _parse_soap(request.get_data())[0] or ""
+    match = re.search(r"ProfileToken[^>]*>([^<]+)<", text)
+    if not match:
+        return None, _soap_fault("ProfileToken отсутствует")
+    token = match.group(1).strip()
+    stream_id = token[len("profile_"):] if token.startswith("profile_") else token
+    camera = None
+    for stream_cfg, cam_cfg, _ in _list_streams():
+        if stream_cfg.get("id") == stream_id:
+            camera = cam_cfg
+            break
+    if camera is None:
+        return None, _soap_fault("Профиль не найден")
+    ptz_cfg = (camera.get("ptz") or {}) if hasattr(camera, "get") else {}
+    source = urlparse(str(camera.get("source") or "")) if hasattr(camera, "get") else urlparse("")
+    host = ptz_cfg.get("ip") or source.hostname or ""
+    port = int(ptz_cfg.get("port") or source.port or 80)
+    user = ptz_cfg.get("user") or (source.username or "")
+    password = ptz_cfg.get("password") or (source.password or "")
+    if not host:
+        return None, _soap_fault("У камеры не задан ONVIF-адрес")
+    endpoint = "http://%s:%d/onvif/device_service" % (host, port)
+    device = onvif_client.OnvifDevice(endpoint, user, password)
+    info = onvif_client.get_ptz_info(endpoint, user, password) or {}
+    profiles = info.get("profiles") or []
+    profile = profiles[0].get("token") if profiles and isinstance(profiles[0], dict) else ""
+    if not profile:
+        profile = str(info.get("profile_token") or "")
+    if not profile:
+        return None, _soap_fault("Камера не поддерживает PTZ")
+    return (device, profile, text), None
+
+
+def _handle_continuous_move():
+    ctx, error = _ptz_context()
+    if error:
+        return error
+    device, profile, text = ctx
+    def value(pattern, default=0.0):
+        m = re.search(pattern, text)
+        return float(m.group(1)) if m else default
+    pan = value(r"PanTilt[^>]*x=\"([-0-9.]+)\"", 0.0)
+    tilt = value(r"PanTilt[^>]*y=\"([-0-9.]+)\"", 0.0)
+    zoom = value(r"<[^>]*Zoom[^>]*x=\"([-0-9.]+)\"", 0.0)
+    try:
+        ok = onvif_client.ptz_move(
+            device.endpoint, device.username, device.password, profile,
+            pan=pan, tilt=tilt, zoom=zoom, duration=0.4,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return _soap_fault(str(exc)[:200])
+    if not ok:
+        return _soap_fault("Камера отклонила PTZ-команду")
+    return _soap_response("<tptz:ContinuousMoveResponse/>")
+
+
+def _handle_ptz_stop():
+    ctx, error = _ptz_context()
+    if error:
+        return error
+    device, profile, _ = ctx
+    onvif_client.ptz_stop(device.endpoint, device.username, device.password, profile)
+    return _soap_response("<tptz:StopResponse/>")
+
+
+def _handle_ptz_get_status():
+    ctx, error = _ptz_context()
+    if error:
+        return error
+    device, profile, _ = ctx
+    status = device.get_ptz_status(profile) or {}
+    position = status.get("position") or status or {}
+    body = (
+        "<tptz:GetStatusResponse><tptz:PTZStatus>"
+        "<tt:Position>"
+        "<tt:PanTilt x=\"%s\" y=\"%s\" space=\"urn:onvif:ptz:pos\"/>"
+        "<tt:Zoom x=\"%s\" space=\"urn:onvif:ptz:zoom\"/>"
+        "</tt:Position>"
+        "<tt:MoveStatus><tt:PanTilt>IDLE</tt:PanTilt><tt:Zoom>IDLE</tt:Zoom></tt:MoveStatus>"
+        "</tptz:PTZStatus></tptz:GetStatusResponse>"
+    ) % (
+        position.get("pan") if isinstance(position, dict) else 0,
+        position.get("tilt") if isinstance(position, dict) else 0,
+        position.get("zoom") if isinstance(position, dict) else 0,
+    )
+    return _soap_response(body)
+
+
+def _handle_ptz_get_presets():
+    ctx, error = _ptz_context()
+    if error:
+        return error
+    device, profile, _ = ctx
+    parts = []
+    for preset in (device.get_presets(profile) or []):
+        if not isinstance(preset, dict):
+            continue
+        parts.append(
+            '<tptz:Preset token="%s"><tt:Name>%s</tt:Name></tptz:Preset>'
+            % (escape(str(preset.get("token") or "")), escape(str(preset.get("name") or "")))
+        )
+    return _soap_response("<tptz:GetPresetsResponse>%s</tptz:GetPresetsResponse>" % "".join(parts))
+
+
+def _handle_ptz_goto_preset():
+    ctx, error = _ptz_context()
+    if error:
+        return error
+    device, profile, text = ctx
+    match = re.search(r"PresetToken[^>]*>([^<]+)<", text)
+    if not match:
+        return _soap_fault("PresetToken отсутствует")
+    ok = onvif_client.ptz_goto_preset(
+        device.endpoint, device.username, device.password, profile, match.group(1).strip()
+    )
+    if not ok:
+        return _soap_fault("Камера не перешла к пресету")
+    return _soap_response("<tptz:GotoPresetResponse/>")
+
+
+def _handle_ptz_set_preset():
+    ctx, error = _ptz_context()
+    if error:
+        return error
+    device, profile, text = ctx
+    match = re.search(r"PresetName[^>]*>([^<]*)<", text)
+    name = match.group(1).strip() if match else "Пресет"
+    token = device.set_preset(profile, name)
+    if not token:
+        return _soap_fault("Камера не создала пресет")
+    return _soap_response(
+        '<tptz:SetPresetResponse><tptz:PresetToken>%s</tptz:PresetToken></tptz:SetPresetResponse>'
+        % escape(str(token))
+    )
+
+
+def _handle_ptz_remove_preset():
+    ctx, error = _ptz_context()
+    if error:
+        return error
+    device, profile, text = ctx
+    match = re.search(r"PresetToken[^>]*>([^<]+)<", text)
+    if not match:
+        return _soap_fault("PresetToken отсутствует")
+    onvif_client.ptz_remove_preset(
+        device.endpoint, device.username, device.password, profile, match.group(1).strip()
+    )
+    return _soap_response("<tptz:RemovePresetResponse/>")
+
+
 def _handle_operation(operation: str) -> Response:
     handlers = {
         # Device Service
@@ -910,6 +1079,16 @@ def _handle_operation(operation: str) -> Response:
         "PullMessages": _handle_pull_messages,
         "Renew": _handle_renew,
         "Unsubscribe": _handle_unsubscribe,
+        # PTZ Service
+        "ContinuousMove": _handle_continuous_move,
+        "RelativeMove": _handle_continuous_move,
+        "AbsoluteMove": _handle_continuous_move,
+        "Stop": _handle_ptz_stop,
+        "GetStatus": _handle_ptz_get_status,
+        "GetPresets": _handle_ptz_get_presets,
+        "GotoPreset": _handle_ptz_goto_preset,
+        "SetPreset": _handle_ptz_set_preset,
+        "RemovePreset": _handle_ptz_remove_preset,
     }
     handler = handlers.get(operation)
     if not handler:
@@ -974,6 +1153,14 @@ def device_service():
 def media_service():
     if request.method == "GET":
         return Response("ONVIF Media Service — используйте POST",
+                        mimetype="text/plain")
+    return _dispatch()
+
+
+@onvif_bp.route("/onvif/ptz_service", methods=["POST", "GET"])
+def ptz_service():
+    if request.method == "GET":
+        return Response("ONVIF PTZ Service — используйте POST",
                         mimetype="text/plain")
     return _dispatch()
 

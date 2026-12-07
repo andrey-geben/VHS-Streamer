@@ -109,3 +109,7 @@ VHS-TV.apk
 vhs_fleet_ed25519
 vhs_fleet_ed25519.pub
 prn.py
+
+# Сгенерированный py36-слой
+deploy/stage/
+deploy/stage_py36.tar.gz

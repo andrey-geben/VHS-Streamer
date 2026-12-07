@@ -1892,6 +1892,8 @@ def integration_snapshot(camera_id):
     return Response(buffer.tobytes(), mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
+
+
 if __name__ == "__main__":
     # ---- MJPEG-дублирование ----
     duplicator = None

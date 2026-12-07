@@ -12,6 +12,20 @@ import auth as auth_mod
 from __version__ import __version__
 from preview import raw_path_name
 
+
+
+def _integration_key_ok() -> bool:
+    import hmac
+
+    expected = str(
+        ((current_app.config.get("APP_CONFIG") or {}).get("integration") or {}).get("api_key") or ""
+    ).strip()
+    supplied = (
+        request.headers.get("X-VHS-Key") or request.headers.get("X-API-Token") or ""
+    ).strip()
+    return bool(expected) and hmac.compare_digest(expected, supplied)
+
+
 integration_bp = Blueprint("integrations", __name__)
 
 PARTNERS = [
@@ -65,8 +79,9 @@ def partners():
 
 
 @integration_bp.get("/api/integration/streams")
-@auth_mod.login_required
 def stream_urls():
+    if not _integration_key_ok():
+        return jsonify({"error": "unauthorized"}), 401
     """Авторизованные WebRTC-URL потоков для доверенных модулей (Security)."""
     cfg = current_app.config.get("APP_CONFIG", {}) or {}
     host = (request.host or "127.0.0.1").split(":")[0]

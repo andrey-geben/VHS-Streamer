@@ -217,6 +217,41 @@ class OnvifDevice:
             "</wsse:Security>"
         )
 
+    def imaging_xaddr(self) -> str:
+        body = ('<GetCapabilities xmlns="http://www.onvif.org/ver10/device/wsdl">'
+                '<Category>Imaging</Category></GetCapabilities>')
+        root = self._soap_call(
+            self.endpoint,
+            "http://www.onvif.org/ver10/device/wsdl/GetCapabilities",
+            body,
+        )
+        for node in root.iter():
+            if node.tag.endswith("}Imaging"):
+                for child in node:
+                    if child.tag.endswith("}XAddr") and child.text:
+                        return child.text.strip()
+        return ""
+
+    def imaging_continuous_move(self, xaddr: str, video_source_token: str,
+                                focus_speed=None, iris_speed=None) -> bool:
+        parts = []
+        if focus_speed is not None:
+            parts.append("<Focus><ContinuousMove><Speed>%s</Speed></ContinuousMove></Focus>" % focus_speed)
+        if iris_speed is not None:
+            parts.append("<Iris><ContinuousMove><Speed>%s</Speed></ContinuousMove></Iris>" % iris_speed)
+        if not parts:
+            return False
+        body = ('<Move xmlns="http://www.onvif.org/ver20/imaging/wsdl">'
+                "<VideoSourceToken>%s</VideoSourceToken>%s</Move>" % (video_source_token, "".join(parts)))
+        self._soap_call(xaddr, "http://www.onvif.org/ver20/imaging/wsdl/Move", body)
+        return True
+
+    def imaging_stop(self, xaddr: str, video_source_token: str) -> bool:
+        body = ('<Stop xmlns="http://www.onvif.org/ver20/imaging/wsdl">'
+                "<VideoSourceToken>%s</VideoSourceToken></Stop>" % video_source_token)
+        self._soap_call(xaddr, "http://www.onvif.org/ver20/imaging/wsdl/Stop", body)
+        return True
+
     def _soap_call(self, url: str, action: str, body_xml: str) -> ET.Element:
         """Отправляет SOAP-запрос, возвращает корневой элемент ответа."""
         envelope = (
@@ -878,3 +913,19 @@ def ptz_remove_preset(endpoint: str, username: str, password: str,
     except Exception as e:
         logger.exception("ptz_remove_preset: %s", e)
         return False
+
+def imaging_move(endpoint: str, username: str, password: str,
+                 video_source_token: str, focus_speed=None, iris_speed=None) -> bool:
+    device = OnvifDevice(endpoint, username, password)
+    xaddr = device.imaging_xaddr()
+    if not xaddr:
+        return False
+    return device.imaging_continuous_move(xaddr, video_source_token, focus_speed, iris_speed)
+
+
+def imaging_stop(endpoint: str, username: str, password: str, video_source_token: str) -> bool:
+    device = OnvifDevice(endpoint, username, password)
+    xaddr = device.imaging_xaddr()
+    if not xaddr:
+        return False
+    return device.imaging_stop(xaddr, video_source_token)

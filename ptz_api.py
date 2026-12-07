@@ -261,3 +261,47 @@ def ptz_cruise_stop(camera_id):
     if event:
         event.set()
     return jsonify({"ok": True})
+
+
+def _imaging_route(camera_id, focus=False, iris=False):
+    camera, error = _guard(camera_id)
+    if error:
+        return error
+    payload = request.get_json(silent=True) or {}
+    try:
+        direction = float(payload.get("direction") or 0)
+        speed = max(0.1, min(1.0, abs(float(payload.get("speed") or 0.5))))
+    except (TypeError, ValueError):
+        direction, speed = 0.0, 0.5
+    user, password = _creds(camera)
+    token = _profile(camera)
+    if not token:
+        return jsonify({"error": "камера не поддерживает управление объективом"}), 501
+    try:
+        if direction == 0:
+            result = onvif.imaging_stop(_endpoint(camera), user, password, token)
+        else:
+            sign = 1.0 if direction > 0 else -1.0
+            result = onvif.imaging_move(
+                _endpoint(camera), user, password, token,
+                focus_speed=sign * speed if focus else None,
+                iris_speed=sign * speed if iris else None,
+            )
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"error": str(exc)[:200]}), 502
+    if not result:
+        return jsonify({"error": "камера не поддерживает Imaging (фокус/диафрагма)"}), 501
+    log.info("PTZ imaging %s camera=%s user=%s direction=%s",
+             "focus" if focus else "iris", camera_id,
+             (auth_mod.get_current_user() or {}).get("username"), direction)
+    return jsonify({"ok": True})
+
+
+@ptz_bp.post("/api/ptz/<camera_id>/focus")
+def ptz_focus(camera_id):
+    return _imaging_route(camera_id, focus=True)
+
+
+@ptz_bp.post("/api/ptz/<camera_id>/iris")
+def ptz_iris(camera_id):
+    return _imaging_route(camera_id, iris=True)

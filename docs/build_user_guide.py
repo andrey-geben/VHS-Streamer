@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """Сборка руководства пользователя VHS-Streamer (DOCX)."""
+from pathlib import Path
+
 from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -50,6 +52,26 @@ def steps(doc, items):
         paragraph.add_run("%d.\t%s" % (index, item))
 
 
+
+
+SHOTS = Path(__file__).resolve().parent / "screenshots"
+
+
+def figure(doc, name, caption, width_cm=16.0):
+    path = SHOTS / name
+    if not path.exists():
+        return
+    doc.add_picture(str(path), width=Cm(width_cm))
+    doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    note = doc.add_paragraph()
+    note.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = note.add_run(caption)
+    run.italic = True
+    run.font.size = Pt(8.5)
+    run.font.color.rgb = MUTED
+    note.paragraph_format.space_after = Pt(10)
+
+
 def table(doc, headers, rows, widths=None):
     t = doc.add_table(rows=1, cols=len(headers))
     t.style = "Table Grid"
@@ -67,6 +89,10 @@ def table(doc, headers, rows, widths=None):
             cells[index].text = ""
             run = cells[index].paragraphs[0].add_run(str(value))
             run.font.size = Pt(9.5)
+    for row in t.rows:
+        tr_pr = row._tr.get_or_add_trPr()
+        cant_split = OxmlElement("w:cantSplit")
+        tr_pr.append(cant_split)
     if widths:
         for row in t.rows:
             for index, width in enumerate(widths):
@@ -326,9 +352,12 @@ doc.add_paragraph(
     "Не-администратор с главной страницы автоматически попадает в мозаику "
     "оператора /operator: настройки и служебные страницы ему недоступны."
 )
+figure(doc, "04-password.png", "Рис. 1. Смена пароля и управление двухфакторной аутентификацией")
 
 # ---------- 7 ----------
 doc.add_heading("7. Добавление камер и дублей потоков", level=1)
+figure(doc, "02-mosaic-admin.png", "Рис. 2. Мозаика администратора: камеры, архив, системные панели")
+
 doc.add_heading("7.1. Поиск камер", level=2)
 steps(doc, [
     "Откройте /settings → «Найти камеры (ONVIF + SADP)».",
@@ -336,6 +365,8 @@ steps(doc, [
     "Выберите камеру из списка — форма новой камеры заполнится IP, портом и RTSP-адресом.",
     "Укажите логин и пароль камеры, сохраните.",
 ])
+figure(doc, "09-settings.png", "Рис. 3. Настройки: камеры, потоки, архив, безопасность")
+
 doc.add_heading("7.2. Добавление вручную", level=2)
 steps(doc, [
     "Откройте /settings → «Добавить камеру».",
@@ -384,6 +415,7 @@ doc.add_paragraph(
 # ---------- 9 ----------
 doc.add_heading("9. ТВ-портал и приставки VHS-TV", level=1)
 doc.add_heading("9.1. Подготовка структуры", level=2)
+figure(doc, "03-tv-admin.png", "Рис. 4. ТВ-портал: справочник уровней и групп")
 steps(doc, [
     "Откройте /tv → «Справочник: уровни и группы».",
     "Задайте число этажей и секций и нажмите «Сгенерировать уровни».",
@@ -406,6 +438,8 @@ doc.add_paragraph(
     "«Группировка перетаскиванием»: камеру перетаскивают в группу; если она "
     "ограничена уровнем 3, сервер попросит подтверждение."
 )
+figure(doc, "08-tv-cameras.png", "Рис. 5. Карточка камеры: уровень, группа, домашний пресет и круиз")
+
 doc.add_heading("9.3. Код доступа для телевизора", level=2)
 steps(doc, [
     "Откройте /tv → «Коды доступа».",
@@ -447,6 +481,8 @@ doc.add_paragraph(
 )
 
 # ---------- 11 ----------
+figure(doc, "07-operator-ptz.png", "Рис. 6. Модальное окно WebRTC с панелью PTZ: стрелки, зум, пресеты, круиз")
+
 doc.add_heading("11. Страница приветствия", level=1)
 steps(doc, [
     "Откройте /welcome под администратором.",
@@ -460,6 +496,8 @@ doc.add_paragraph(
 )
 
 # ---------- 12 ----------
+figure(doc, "01-welcome.png", "Рис. 7. Страница приветствия для жителей")
+
 doc.add_heading("12. Диагностика и обновления", level=1)
 bullets(doc, [
     "Состояние потоков: /streams/diagnostics — пути MediaMTX, читатели, байты, источники камер.",
@@ -470,6 +508,8 @@ bullets(doc, [
 ])
 
 # ---------- 13 ----------
+figure(doc, "05-diagnostics.png", "Рис. 8. Диагностика потоков: пути MediaMTX, читатели, источники")
+
 doc.add_heading("13. Интеграция с VHS-Viewer и VHS-Security", level=1)
 doc.add_paragraph(
     "Streamer — источник видео и первичных событий. Аналитика, номера и "

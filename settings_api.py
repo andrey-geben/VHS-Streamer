@@ -364,6 +364,13 @@ def _validate_camera(payload: dict) -> tuple[bool, str]:
 
 
 
+
+
+def _mask_camera_source(value):
+    """Скрыть логин/пароль в RTSP-адресе перед выдачей в интерфейс."""
+    return re.sub(r"(?<=//)[^/@:]+:[^/@]+@", "***:***@", str(value or ""))
+
+
 def _camera_to_dict(cam: Camera) -> dict:
     return {
         "id": cam.id,
@@ -717,10 +724,14 @@ def api_generate_password():
 @login_required
 def api_list_cameras():
     st = _state()
-    return jsonify([
-        _camera_to_dict(c) for c in st["cameras"].values()
-        if can_access_camera(c.id)
-    ])
+    cameras = []
+    for camera in st["cameras"].values():
+        if not can_access_camera(camera.id):
+            continue
+        item = _camera_to_dict(camera)
+        item["source"] = _mask_camera_source(item.get("source"))
+        cameras.append(item)
+    return jsonify(cameras)
 
 
 @settings_bp.route("/api/cameras/list", methods=["GET"])
@@ -739,7 +750,9 @@ def api_get_camera(camera_id: str):
     cam = st["cameras"].get(camera_id)
     if not cam:
         return jsonify({"error": "not found"}), 404
-    return jsonify(_camera_to_dict(cam))
+    item = _camera_to_dict(cam)
+    item["source"] = _mask_camera_source(item.get("source"))
+    return jsonify(item)
 
 
 @settings_bp.route("/api/cameras", methods=["POST"])
@@ -844,6 +857,8 @@ def api_update_camera(camera_id: str):
 
     payload = request.get_json(silent=True) or {}
     payload["id"] = camera_id
+    if "***" in str(payload.get("source") or ""):
+        payload["source"] = _camera_to_dict(cam).get("source")
     ok, err = _validate_camera(payload)
     if not ok:
         return jsonify({"error": err}), 400

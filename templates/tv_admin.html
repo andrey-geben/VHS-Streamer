@@ -49,23 +49,7 @@ document.querySelectorAll('input[name=floor]').forEach(function (input) {
 });
 </script>
 
-<section class="tv-card" style="margin-top:16px">
-    <h2>Массовое назначение видимости</h2>
-    <form class="tv-form" method="post" action="{{ url_for('tv.tv_cameras_bulk') }}">
-        <div class="full" style="display:flex;flex-wrap:wrap;gap:10px">
-            {% for c in cameras %}
-            <label style="display:flex;gap:6px;align-items:center;font-size:12px">
-                <input type="checkbox" name="pick" value="{{ c.id }}"> {{ c.id }} · {{ c.name }}
-            </label>
-            {% endfor %}
-        </div>
-        <input type="hidden" name="ids" id="bulk-ids">
-        <label style="display:flex;gap:8px;align-items:center">Видно всем<input type="checkbox" name="scope_all" value="1"></label>
-        <label>Уровень 2 — №{% if hierarchy.level2 %}<select name="floor">{% for item in hierarchy.level2 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</select>{% else %}<input name="floor" list="l2-list" placeholder="4">{% endif %}</label>
-        <label>Уровень 3 — группа<input name="level3" list="l3-list" placeholder="B"></label>
-        <button type="submit" onclick="document.getElementById('bulk-ids').value = Array.from(document.querySelectorAll('input[name=pick]:checked')).map(function(b){return b.value}).join(',')">Применить</button>
-    </form>
-</section>
+
 
 
 <section class="tv-card" style="margin-top:16px">
@@ -139,6 +123,24 @@ document.querySelectorAll('input[name=floor]').forEach(function (input) {
 
 <datalist id="l2-list">{% for item in hierarchy.level2 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</datalist>
 <datalist id="l3-list">{% for item in hierarchy.level3 %}<option value="{{ item.value }}" data-level2="{{ item.level2 or '' }}">{{ item.label }}</option>{% endfor %}</datalist>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Массовое назначение видимости</h2>
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_cameras_bulk') }}">
+        <div class="full" style="display:flex;flex-wrap:wrap;gap:10px">
+            {% for c in cameras %}
+            <label style="display:flex;gap:6px;align-items:center;font-size:12px">
+                <input type="checkbox" name="pick" value="{{ c.id }}"> {{ c.id }} · {{ c.name }}
+            </label>
+            {% endfor %}
+        </div>
+        <input type="hidden" name="ids" id="bulk-ids">
+        <label style="display:flex;gap:8px;align-items:center">Видно всем<input type="checkbox" name="scope_all" value="1"></label>
+        <label>Уровень 2 — №{% if hierarchy.level2 %}<select name="floor">{% for item in hierarchy.level2 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</select>{% else %}<input name="floor" list="l2-list" placeholder="4">{% endif %}</label>
+        <label>Уровень 3 — группа<input name="level3" list="l3-list" placeholder="B"></label>
+        <button type="submit" onclick="document.getElementById('bulk-ids').value = Array.from(document.querySelectorAll('input[name=pick]:checked')).map(function(b){return b.value}).join(',')">Применить</button>
+    </form>
+</section>
 
 <section class="tv-card" style="margin-top:16px">
     <h2>Группировка перетаскиванием</h2>

@@ -625,6 +625,15 @@ for cam_cfg in cameras_cfg:
 #  События идут через EventsManager.ingest_event() — в тот же канал,
 #  что и ONVIF-события: пишутся в /events и триггерят EventRecorder.
 # ----------------------------------------------------------------------
+_VIEWER_STATE = {"last_seen": 0.0, "name": ""}
+_VIEWER_TTL = 90.0
+
+
+def viewer_connected() -> bool:
+    import time as _time
+    return (_time.time() - float(_VIEWER_STATE.get("last_seen") or 0)) < _VIEWER_TTL
+
+
 motion_detector_mgr = None
 _motion_cfg = config.get("motion_detection")
 if _motion_cfg is None:
@@ -646,6 +655,7 @@ else:
         motion_detector_mgr = MotionDetectorManager(
             _motion_cfg, events_manager.ingest_event
         )
+        motion_detector_mgr.set_pause_check(viewer_connected)
         _attached = 0
         for cam_id, cam in cameras.items():
             cam_cfg = next(
@@ -1813,6 +1823,44 @@ def stream_diagnostics():
             "raw_readers": readers.get(raw, 0),
         })
     return render_template("stream_diagnostics.html", paths=paths, cameras=cameras)
+
+
+# ======================================================================
+#  Присутствие VHS-Viewer: heartbeat и пауза motion-детектора
+# ======================================================================
+_VIEWER_STATE = {"last_seen": 0.0, "name": ""}
+_VIEWER_TTL = 90.0
+
+
+def viewer_connected() -> bool:
+    """True, если Viewer присылал heartbeat за последние 90 секунд."""
+    import time as _time
+    return (_time.time() - float(_VIEWER_STATE.get("last_seen") or 0)) < _VIEWER_TTL
+
+
+@app.post("/api/integration/viewer/heartbeat")
+def viewer_heartbeat():
+    if not _integration_key_ok():
+        return jsonify({"error": "unauthorized"}), 401
+    import time as _time
+    payload = request.get_json(silent=True) or {}
+    _VIEWER_STATE["last_seen"] = _time.time()
+    _VIEWER_STATE["name"] = str(payload.get("name") or "")[:120]
+    logger.info("Viewer heartbeat: %s", _VIEWER_STATE["name"] or "viewer")
+    return jsonify({"ok": True, "motion_paused": viewer_connected()})
+
+
+@app.get("/api/integration/viewer/status")
+def viewer_status():
+    if not _integration_key_ok():
+        return jsonify({"error": "unauthorized"}), 401
+    import time as _time
+    return jsonify({
+        "connected": viewer_connected(),
+        "last_seen": _VIEWER_STATE.get("last_seen"),
+        "age": round(_time.time() - float(_VIEWER_STATE.get("last_seen") or 0), 1),
+        "ttl": _VIEWER_TTL,
+    })
 
 
 def _integration_key_ok() -> bool:

@@ -244,6 +244,11 @@ class MotionDetectorManager:
         self._detectors: dict[str, MotionDetector] = {}
         self._process_locks: dict[str, threading.Lock] = {}
         self._lock = threading.Lock()
+        self._pause_check = None
+
+    def set_pause_check(self, check) -> None:
+        """Функция-проверка: вернуть True, если детекцию движения надо поставить на паузу."""
+        self._pause_check = check
 
     def attach_camera(self, camera_id: str, camera_cfg: dict):
         """
@@ -277,6 +282,12 @@ class MotionDetectorManager:
         пропускаем. Это не даёт Camera._run() блокироваться на MOG2
         (иначе MJPEG-поток тормозит).
         """
+        if self._pause_check is not None:
+            try:
+                if self._pause_check():
+                    return
+            except Exception:
+                pass
         det = self._detectors.get(camera_id)
         if det is None:
             return

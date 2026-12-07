@@ -921,12 +921,27 @@ def _ptz_context():
             break
     if camera is None:
         return None, _soap_fault("Профиль не найден")
-    ptz_cfg = (camera.get("ptz") or {}) if hasattr(camera, "get") else {}
-    source = urlparse(str(camera.get("source") or "")) if hasattr(camera, "get") else urlparse("")
-    host = ptz_cfg.get("ip") or source.hostname or ""
-    port = int(ptz_cfg.get("port") or source.port or 80)
-    user = ptz_cfg.get("user") or (source.username or "")
-    password = ptz_cfg.get("password") or (source.password or "")
+    def field(obj, name, default=None):
+        if isinstance(obj, dict):
+            return obj.get(name, default)
+        return getattr(obj, name, default)
+
+    ptz_cfg = field(camera, "ptz", {}) or {}
+    source = urlparse(str(field(camera, "source", "") or ""))
+    if isinstance(ptz_cfg, dict):
+        ptz_host = ptz_cfg.get("ip")
+        ptz_port = ptz_cfg.get("port")
+        ptz_user = ptz_cfg.get("user")
+        ptz_password = ptz_cfg.get("password")
+    else:
+        ptz_host = getattr(ptz_cfg, "ip", None)
+        ptz_port = getattr(ptz_cfg, "port", None)
+        ptz_user = getattr(ptz_cfg, "user", None)
+        ptz_password = getattr(ptz_cfg, "password", None)
+    host = ptz_host or source.hostname or ""
+    port = int(ptz_port or source.port or 80)
+    user = ptz_user or (source.username or "")
+    password = ptz_password or (source.password or "")
     if not host:
         return None, _soap_fault("У камеры не задан ONVIF-адрес")
     endpoint = "http://%s:%d/onvif/device_service" % (host, port)

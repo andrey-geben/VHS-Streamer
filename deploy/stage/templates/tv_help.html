@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Инструкция Android TV — VHS-Streamer{% endblock %}
+{% block content %}
+<style>
+.tv-help{max-width:1050px;margin:0 auto;padding:22px 22px 46px;color:#cfe2ea}
+.tv-help h1{margin:4px 0 4px;font-size:28px}
+.tv-help h2{margin:26px 0 8px;font-size:19px;color:#e8f5f8;border-bottom:1px solid #273e4e;padding-bottom:6px}
+.tv-help h3{margin:16px 0 6px;font-size:14px;color:#8fe0aa}
+.tv-help p,.tv-help li{font-size:13px;line-height:1.7;color:#b7ccd6}
+.tv-help ol,.tv-help ul{padding-left:22px;margin:6px 0}
+.tv-help li{margin:4px 0}
+.tv-help code{background:#0a1620;border:1px solid #263e4c;border-radius:4px;padding:1px 5px;color:#d9edf4;font-size:12px}
+.tv-help .note{border-left:3px solid #49c6d4;background:#0c1a24;padding:10px 13px;margin:12px 0;border-radius:0 5px 5px 0;font-size:12px;color:#b7ccd6}
+.tv-help .warn{border-left-color:#d3a85a}
+.tv-help .danger{border-left-color:#ff7f7f}
+.tv-help table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px}
+.tv-help th,.tv-help td{border:1px solid #273e4e;padding:7px 9px;text-align:left;vertical-align:top}
+.tv-help th{background:#0d1b25;color:#8fa8b5;font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+.tv-help .steps{counter-reset:step;list-style:none;padding-left:0}
+.tv-help .steps li{counter-increment:step;position:relative;padding-left:34px;margin:10px 0}
+.tv-help .steps li::before{content:counter(step);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;background:#173442;color:#8fe0aa;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+</style>
+<div class="tv-help">
+  <div class="kicker">Android TV</div>
+  <h1>Инструкция по подключению</h1>
+  <p>Эта страница объясняет, что настроить на сервере, как установить приложение на телевизор и как привязать его к группе.</p>
+
+  <div class="note">APK опубликован на сервере и доступен по адресу <code>{{ request.host_url }}tv/download</code>.</div>
+
+  <h2>1. Что настроить на сервере</h2>
+  <h3>1.1. Камеры и группы</h3>
+  <ol class="steps">
+    <li>Откройте <b>Настройки → Камеры</b>.</li>
+    <li>У каждой камеры укажите <b>группу</b>. Группа — это произвольный номер, которым вы объединяете камеры для нужного объекта: офиса, магазина, цеха, этажа или зоны.</li>
+    <li>Общие камеры отметьте галочкой <b>«Общая камера»</b> — они попадут во все группы.</li>
+    <li>Сохраните камеру.</li>
+  </ol>
+  <div class="note">Если у камеры не указана группа и она не отмечена как общая, она не попадёт в профиль ТВ-приставки.</div>
+
+  <h3>1.2. Потоки в мозаике</h3>
+  <p>В мозаику попадают реально подключённые камеры и их основные потоки.</p>
+  <div class="note">Дублированный RTSP-поток через MediaMTX — отдельный сервис. Он не добавляет вторую камеру в мозаику и не заменяет основную камеру.</div>
+
+  <h3>1.3. Код для ТВ-приставки</h3>
+  <ol class="steps">
+    <li>Откройте раздел <b>Android TV</b> в верхнем меню.</li>
+    <li>В форме «Новый код ТВ-приставки» укажите группу и название приставки.</li>
+    <li>При необходимости измените срок действия и число приставок.</li>
+    <li>Нажмите <b>«Создать код»</b>.</li>
+    <li>Передайте код пользователю вместе с адресом сервера.</li>
+  </ol>
+  <div class="note">Один код — одна ТВ-приставка. Если нужна вторая приставка в той же группе — создайте отдельный код.</div>
+
+  <h2>2. Установка приложения на Android TV</h2>
+  <ol class="steps">
+    <li>На телевизоре разрешите установку приложений из неизвестных источников.</li>
+    <li>Установите файловый менеджер или приложение <b>Downloader</b>.</li>
+    <li>Скачайте APK с сервера:
+      <br><code>{{ request.host_url }}tv/download</code>
+      <br>(после настройки HTTPS адрес будет <code>https://ваш-домен/tv/download</code>).
+    </li>
+    <li>Установите APK и откройте приложение.</li>
+    <li>Разрешите сети и воспроизведение, если система спросит.</li>
+  </ol>
+  <div class="note warn">APK ставится на устройство пользователя. Сервер не получает доступ к телевизору и не управляет им.</div>
+
+  <h2>3. Первый запуск и авторизация</h2>
+  <ol class="steps">
+    <li>Введите адрес сервера:
+      <br><code>https://ваш-домен</code>
+      <br>или локальный адрес, если ТВ в той же сети.
+    </li>
+    <li>Введите код ТВ-приставки, который выдал администратор.</li>
+    <li>Нажмите <b>«Подключить»</b>.</li>
+    <li>Приложение проверит железо телевизора и покажет, сколько потоков он тянет.</li>
+    <li>Выберите камеры из разрешённого набора.</li>
+    <li>Сохраните настройку.</li>
+  </ol>
+  <div class="note">Код одноразовый для устройства: после успешной привязки создаётся токен. Пароль администратора Streamer в приложение не вводится.</div>
+
+  <h2>4. Управление пультом</h2>
+  <table>
+    <tr><th>Кнопка</th><th>Действие</th></tr>
+    <tr><td>← ↑ → ↓</td><td>Выбор ячейки</td></tr>
+    <tr><td>OK / Enter</td><td>Открыть камеру на весь экран</td></tr>
+    <tr><td>Back</td><td>Вернуться в мозаику</td></tr>
+    <tr><td>Menu / Info</td><td>Показать название и состояние камеры</td></tr>
+  </table>
+  <p>Голубая рамка — выбранная ячейка. Красная пульсирующая рамка — событие на камере.</p>
+
+  <h2>5. Звук</h2>
+  <ul>
+    <li>Звучит только выбранная камера, чтобы не было смеси звуков.</li>
+    <li>В полноэкранном режиме звук переключается на открытую камеру.</li>
+    <li>Кнопка «Без звука» отключает аудио.</li>
+    <li>Если камера не отдаёт звук, отображается значок «нет аудио».</li>
+  </ul>
+
+  <h2>6. События</h2>
+  <p>Приложение получает поток событий Streamer. При событии на камере появляется рамка, даже если камера открыта на весь экран.</p>
+  <ul>
+    <li>движение — жёлтая рамка;</li>
+    <li>человек/объект — красная;</li>
+    <li>номер — фиолетовая.</li>
+  </ul>
+
+  <h2>7. Если что-то не работает</h2>
+  <table>
+    <tr><th>Проблема</th><th>Что проверить</th></tr>
+    <tr><td>«Неверный код»</td><td>Код введён без пробелов, не отозван и не истёк.</td></tr>
+    <tr><td>«Код уже использован»</td><td>Увеличьте число устройств или создайте новый код.</td></tr>
+    <tr><td>Нет камер</td><td>У камеры указана группа или галочка «Общая камера»; камера подключена к Streamer.</td></tr>
+    <tr><td>Камера есть, но нет видео</td><td>Проверьте, что камера реально подключена к Streamer, основной поток активен и HLS открывается.</td></tr>
+    <tr><td>Тормозит</td><td>Уменьшите число камер, проверьте Wi-Fi/Ethernet и скорость интернета.</td></tr>
+    <tr><td>Пропал доступ</td><td>Администратор мог отозвать устройство или код.</td></tr>
+  </table>
+
+  <h2>8. Безопасность</h2>
+  <ul>
+    <li>Не передавайте код посторонним.</li>
+    <li>Один код — одна ТВ-приставка.</li>
+    <li>При потере телевизора администратор отзывает устройство.</li>
+    <li>Для интернета используется HTTPS.</li>
+    <li>Прямые ссылки на MediaMTX и админские API наружу не публикуются.</li>
+  </ul>
+
+  <p style="margin-top:26px"><a class="ghost" href="{{ url_for('tv.tv_admin_page') }}">← Вернуться в Android TV</a></p>
+</div>
+{% endblock %}

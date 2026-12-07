@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Обновления — VHS-Streamer{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Обновления</h1>
+    <p>Проверка версий Streamer и MediaMTX, установка обновлений.</p>
+</div>
+
+{% if message %}<div class="notice">{{ message }}</div>{% endif %}
+
+<section class="panel">
+    <h2>VHS-Streamer (git)</h2>
+    <table class="kv">
+        <tr><td>Ветка</td><td>{{ git.branch or '—' }}</td></tr>
+        <tr><td>Текущая версия</td><td><code>{{ git.current or '—' }}</code></td></tr>
+        <tr><td>В удалённом репозитории</td><td><code>{{ git.remote or '—' }}</code></td></tr>
+        <tr><td>Новых коммитов</td><td>{{ git.behind }}</td></tr>
+        {% if git.error %}<tr><td>Ошибка</td><td class="err">{{ git.error }}</td></tr>{% endif %}
+    </table>
+    <div class="row-actions">
+        <form method="post" action="{{ url_for('system_updates_git') }}">
+            <button class="btn primary" {% if not git.behind %}disabled{% endif %}>
+                Обновить Streamer (git pull)
+            </button>
+        </form>
+        <form method="post" action="{{ url_for('system_updates_restart') }}">
+            <button class="btn">Перезапустить сервис</button>
+        </form>
+    </div>
+    <p class="muted">После обновления кода сервис нужно перезапустить — кнопка рядом.</p>
+</section>
+
+<section class="panel">
+    <h2>MediaMTX</h2>
+    <table class="kv">
+        <tr><td>Установленная версия</td><td>{{ mtx_local or '—' }}</td></tr>
+        <tr><td>Последняя версия</td><td>{{ mtx_latest.tag or '—' }}</td></tr>
+        {% if mtx_latest.error %}<tr><td>Ошибка</td><td class="err">{{ mtx_latest.error }}</td></tr>{% endif %}
+    </table>
+    <form method="post" action="{{ url_for('system_updates_mediamtx') }}">
+        <button class="btn primary" {% if not mtx_latest.ok %}disabled{% endif %}>
+            Скачать и установить {{ mtx_latest.tag }}
+        </button>
+    </form>
+    <p class="muted">После замены бинарника перезапустите сервис целиком.</p>
+</section>
+
+<section class="panel">
+    <h2>Приложение для Android TV</h2>
+    <table class="kv">
+        <tr><td>Версия на сервере</td><td>{{ app_version }}</td></tr>
+        <tr><td>APK</td><td>{{ apk_size }} МБ</td></tr>
+        <tr><td>SHA-256</td><td><code class="mono">{{ apk_sha }}</code></td></tr>
+    </table>
+    <p class="muted">Контрольная сумма проверяется приложением перед установкой обновления.</p>
+</section>
+{% endblock %}

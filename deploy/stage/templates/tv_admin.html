@@ -1,0 +1,451 @@
+{% extends "base.html" %}
+{% block title %}Android TV — VHS-Streamer
+<div id="help-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50">
+    <div style="max-width:520px;margin:12vh auto;background:#0c1b25;border:1px solid #2a4152;border-radius:12px;padding:18px;color:#dceff5">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <b>Подсказка</b>
+            <button type="button" class="ghost" onclick="document.getElementById('help-modal').style.display='none'">Закрыть</button>
+        </div>
+        <p id="help-text" style="margin:0;line-height:1.5;font-size:13px"></p>
+    </div>
+</div>
+<style>
+.help{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;
+border:1px solid #2a4152;color:#8fb3c2;font-size:10px;margin-left:6px;cursor:help}
+.help:hover{border-color:#49c6d4;color:#49c6d4}
+</style>
+<script>
+document.addEventListener('click', function (event) {
+    var target = event.target.closest('.help');
+    if (!target) return;
+    document.getElementById('help-text').textContent = target.dataset.help || '';
+    document.getElementById('help-modal').style.display = 'block';
+});
+</script>
+{% endblock %}
+{% block content %}
+{% if orphans %}
+<section class="tv-card" style="margin-top:16px;border-color:#8a5a2a">
+    <h2>Внимание: камеры вне справочника ({{ orphans|length }})</h2>
+    <p class="muted">Уровень 2 этих камер отсутствует в справочнике — жители их не увидят. Назначьте уровень заново.</p>
+    <ul>
+        {% for c in orphans %}<li><b>{{ c.id }}</b> · {{ c.name }} — уровень {{ c.floor }}</li>{% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+<script>
+function filterL3(input) {
+    var list = document.getElementById('l3-list');
+    if (!list) return;
+    var level2 = (input.value || '').trim();
+    Array.from(list.options).forEach(function (option) {
+        var parent = option.dataset.level2 || '';
+        option.disabled = level2 && parent && parent !== level2;
+    });
+}
+document.querySelectorAll('input[name=floor]').forEach(function (input) {
+    input.addEventListener('input', function () { filterL3(input); });
+});
+</script>
+
+
+
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Справочник: уровни и группы</h2>
+    
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_hierarchy_generate') }}" style="margin:8px 0">
+        <label>Этажей<input name="floors" type="number" value="14" min="1" max="100"></label>
+        <label>Секций на этаже<input name="sections" type="number" value="3" min="0" max="10"></label>
+        <button type="submit" onclick="return confirm('Пересоздать справочник уровней? Текущие значения будут заменены.')">Сгенерировать уровни</button>
+    </form>
+<p class="muted">Значения уровней 2 и 3 для выбора в карточках камер. Уровень 2 — этаж/крыло, уровень 3 — секция/отдел.</p>
+    <p><a class="ghost" href="{{ url_for('tv.tv_hierarchy_export') }}">Экспорт справочника (JSON)</a></p>
+    <details style="margin-bottom:8px">
+        <summary class="muted" style="cursor:pointer">Импорт справочника</summary>
+        <form method="post" action="{{ url_for('tv.tv_hierarchy_import') }}" style="margin-top:6px">
+            <textarea name="payload" rows="6" style="width:100%" placeholder='{"level2":[{"value":"4","label":"4 этаж"}],"level3":[{"value":"B","label":"Секция B","level2":"4"}]}'></textarea>
+            <button type="submit">Импортировать</button>
+        </form>
+    </details>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+            <b>Уровень 2</b>
+            <table class="tv-table" style="margin-top:6px">
+                <tr><th>Значение</th><th>Название</th><th></th></tr>
+                {% for item in hierarchy.level2 %}
+                <tr>
+                    <td><code>{{ item.value }}</code></td>
+                    <td>{{ item.label }}</td>
+                    <td><form method="post" action="{{ url_for('tv.tv_hierarchy_delete') }}">
+                        <input type="hidden" name="level" value="level2">
+                        <input type="hidden" name="value" value="{{ item.value }}">
+                        <button class="ghost" type="submit">Удалить</button>
+                    </form></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <form class="tv-form" method="post" action="{{ url_for('tv.tv_hierarchy_add') }}" style="margin-top:6px">
+                <input type="hidden" name="level" value="level2">
+                <label>Значение<input name="value" placeholder="4"></label>
+                <label>Название<input name="label" placeholder="4 этаж"></label>
+                <button type="submit">Добавить уровень 2</button>
+            </form>
+        </div>
+        <div>
+            <b>Уровень 3</b>
+            <table class="tv-table" style="margin-top:6px">
+                <tr><th>Значение</th><th>Название</th><th>Уровень 2</th><th></th></tr>
+                {% for item in hierarchy.level3 %}
+                <tr>
+                    <td><code>{{ item.value }}</code></td>
+                    <td>{{ item.label }}</td>
+                    <td>{{ item.level2 or '—' }}</td>
+                    <td><form method="post" action="{{ url_for('tv.tv_hierarchy_delete') }}">
+                        <input type="hidden" name="level" value="level3">
+                        <input type="hidden" name="value" value="{{ item.value }}">
+                        <button class="ghost" type="submit">Удалить</button>
+                    </form></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <form class="tv-form" method="post" action="{{ url_for('tv.tv_hierarchy_add') }}" style="margin-top:6px">
+                <input type="hidden" name="level" value="level3">
+                <label>Значение<input name="value" placeholder="B"></label>
+                <label>Название<input name="label" placeholder="Секция B"></label>
+                <label>Уровень 2<input name="parent" placeholder="4"></label>
+                <button type="submit">Добавить уровень 3</button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<datalist id="l2-list">{% for item in hierarchy.level2 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</datalist>
+<datalist id="l3-list">{% for item in hierarchy.level3 %}<option value="{{ item.value }}" data-level2="{{ item.level2 or '' }}">{{ item.label }}</option>{% endfor %}</datalist>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Массовое назначение видимости</h2>
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_cameras_bulk') }}">
+        <div class="full" style="display:flex;flex-wrap:wrap;gap:10px">
+            {% for c in cameras %}
+            <label style="display:flex;gap:6px;align-items:center;font-size:12px">
+                <input type="checkbox" name="pick" value="{{ c.id }}"> {{ c.id }} · {{ c.name }}
+            </label>
+            {% endfor %}
+        </div>
+        <input type="hidden" name="ids" id="bulk-ids">
+        <label style="display:flex;gap:8px;align-items:center">Видно всем<input type="checkbox" name="scope_all" value="1"></label>
+        <label>Уровень 2 — №{% if hierarchy.level2 %}<select name="floor">{% for item in hierarchy.level2 %}<option value="{{ item.value }}">{{ item.label }}</option>{% endfor %}</select>{% else %}<input name="floor" list="l2-list" placeholder="4">{% endif %}</label>
+        <label>Уровень 3 — группа<input name="level3" list="l3-list" placeholder="B"></label>
+        <button type="submit" onclick="document.getElementById('bulk-ids').value = Array.from(document.querySelectorAll('input[name=pick]:checked')).map(function(b){return b.value}).join(',')">Применить</button>
+    </form>
+</section>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Группировка перетаскиванием</h2>
+    <p class="muted">Перетащите камеру из правого списка в группу слева — камера сразу попадёт в эту группу.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div>
+            <div class="muted" style="margin-bottom:6px">Группы (перетащите камеру сюда)</div>
+            {% for g in groups %}
+            <div class="drop-zone" data-floor="{{ g.floor }}"
+                 style="border:1px dashed #2a4152;border-radius:8px;padding:10px;margin-bottom:8px;min-height:48px"
+                 ondragover="event.preventDefault(); this.style.borderColor='#49c6d4'"
+                 ondragleave="this.style.borderColor='#2a4152'"
+                 ondrop="dropCamera(event, this)">
+                <b>{{ g.name or ('Группа ' ~ g.floor) }}</b>
+                <span class="muted">№{{ g.floor }} · {{ g.location or 'без помещения' }}</span>
+                <div class="muted" style="font-size:10px">камеры: {% for c in cameras %}{% if c.floor == g.floor %}{{ c.name }}{% if not loop.last %}, {% endif %}{% endif %}{% endfor %}</div>
+            </div>
+            {% else %}
+            <div class="muted">Групп пока нет — создайте выше.</div>
+            {% endfor %}
+        </div>
+        <div>
+            <div class="muted" style="margin-bottom:6px">Камеры в сети</div>
+            {% for c in cameras %}
+            <div draggable="true" data-id="{{ c.id }}" data-level3="{{ c.level3 or '' }}" data-name="{{ c.name }}"
+                 ondragstart="event.dataTransfer.setData('text/plain', '{{ c.id }}')"
+                 style="border:1px solid #2a4152;border-radius:8px;padding:10px;margin-bottom:8px;cursor:grab">
+                <b>{{ c.name }}</b>
+                <span class="muted">· {{ c.source }}</span>
+                <div class="muted" style="font-size:10px">видимость: {% if (c.scope or (1 if c.shared else 2))|int == 1 %}весь объект{% elif c.level3 %}уровень {{ c.floor }} · {{ c.level3 }}{% else %}уровень {{ c.floor if c.floor is not none else '—' }}{% endif %}</div>
+            </div>
+            {% else %}
+            <div class="muted">Камер не найдено.</div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<script>
+function dropCamera(event, zone) {
+    event.preventDefault();
+    zone.style.borderColor = '#2a4152';
+    var cameraId = event.dataTransfer.getData('text/plain');
+    if (!cameraId) return;
+    var card = document.querySelector('[draggable="true"][data-id="' + cameraId + '"]');
+    var level3 = card ? (card.dataset.level3 || '') : '';
+    if (level3 && !confirm('Камера «' + (card.dataset.name || cameraId) + '» ограничена группой ' + level3 + '. Перепривязать её к другой группе?')) return;
+    var form = new FormData();
+    form.append('id', cameraId);
+    form.append('floor', zone.dataset.floor);
+    fetch('/tv/cameras/assign', {method: 'POST', body: form})
+        .then(function () { window.location.reload(); });
+}
+</script>
+
+<style>
+.tv-page{max-width:1280px;margin:0 auto;padding:20px 22px 40px}
+.tv-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.tv-head h1{margin:2px 0 0;font-size:26px}
+.tv-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}
+@media(max-width:900px){.tv-grid{grid-template-columns:1fr}}
+.tv-card{border:1px solid #2a4152;border-radius:8px;background:#0d1b25;padding:14px}
+.tv-card h2{margin:0 0 8px;font-size:16px}
+.tv-card p{margin:6px 0;color:#9fb4c0;font-size:12px;line-height:1.55}
+.tv-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.tv-form label{display:grid;gap:3px;font-size:10px;color:#8fa8b5}
+.tv-form input,.tv-form select{background:#0a1620;border:1px solid #2a4152;color:#dcecf1;border-radius:4px;padding:7px 8px;font-size:12px}
+.tv-form .full{grid-column:1/-1}
+.tv-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
+.tv-table th{text-align:left;color:#8fa8b5;font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.05em;padding:6px;border-bottom:1px solid #2a4152}
+.tv-table td{padding:7px 6px;border-bottom:1px solid #1c2b37;vertical-align:top}
+.tv-code{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#8fe0aa;letter-spacing:.08em}
+.tv-muted{color:#708895;font-size:10px}
+.tv-badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:9px;background:#173442;color:#8fe0aa}
+.tv-badge.off{background:#3a2226;color:#ff9aa2}
+.tv-message{padding:9px 11px;border:1px solid #2f5a47;background:#10251d;color:#8fe0aa;border-radius:6px;margin-bottom:12px;font-size:12px}
+</style>
+<div class="tv-page">
+  <div class="tv-head">
+    <div><div class="kicker">Android TV</div><h1>Телевизоры и коды доступа</h1>
+      <p class="tv-muted">Профиль группы: все общие камеры + камеры этой группы. Пользователь сам решает, как группировать потоки.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="primary" href="{{ url_for('tv.tv_download') }}">Скачать APK</a>
+      <a class="ghost" href="{{ url_for('tv.tv_help_page') }}">Инструкция</a>
+      <a class="ghost" href="{{ url_for('settings.settings_page') }}">Настройки камер</a>
+    </div>
+  </div>
+  {% if message %}<div class="tv-message">{{ message }}</div>{% endif %}
+
+  <div class="tv-grid">
+    <section class="tv-card">
+      <h2>Камеры и группы</h2>
+      <p>Задайте группу и признак «общая камера». Общие камеры доступны во всех группах.</p>
+      <table class="tv-table">
+        <thead><tr><th>Камера</th><th>Группа</th><th>Тип</th><th>Поток</th></tr></thead>
+        <tbody>
+        {% for c in cameras %}
+          <tr>
+            <td><b>{{ c.name or c.id }}</b><div class="tv-muted">{{ c.id }}</div></td>
+            <td>{{ c.floor if c.floor is not none else '—' }}</td>
+            <td>{{ 'общая' if c.location == 'outdoor' else 'помещение' }}</td>
+            <td>{% if c.streams_count %}<span class="tv-badge">есть</span>{% else %}<span class="tv-badge off">нет</span>{% endif %}</td>
+          </tr>
+        {% else %}<tr><td colspan="4" class="tv-muted">Камер нет.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="tv-card">
+      <h2>Новый код ТВ-приставки</h2>
+      <p>Один код — одна ТВ-приставка. Телевизор вводит его один раз и получает токен.</p>
+      <form class="tv-form" method="post" action="{{ url_for('tv.tv_create_invite') }}">
+        <label>Группа<input name="floor" type="number" min="0" max="100" value="1" required></label>
+        <label>Приставка<input name="apartment" placeholder="например, касса 1" required></label>
+        <label>Приставок по коду<input name="max_devices" type="number" min="1" max="10" value="1"></label>
+        <label>Уровень 3 — группа<input name="section" placeholder="B"><span class="help" data-help="Группа третьего уровня для этой приставки: секция или офис. Используется для камер, видимых только своей группе.">?</span></label>
+        <label>Срок, дней<input name="days" type="number" min="1" max="365" value="30"></label>
+        <label class="full">Свой код (необязательно)<input name="code" placeholder="оставьте пустым для генерации"></label>
+        <button class="primary" type="submit" style="justify-self:start">Создать код</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="tv-card" style="margin-top:14px">
+    <h2>Коды доступа</h2>
+    <table class="tv-table">
+      <thead><tr><th>Код</th><th>Группа</th><th>Приставка</th><th>Использовано</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {% for i in invites %}
+        <tr>
+          <td class="tv-code">{{ i.code }}</td>
+          <td>{{ i.floor }}</td>
+          <td>{{ i.apartment }}</td>
+          <td>{{ i.devices_used }} / {{ i.max_devices }}</td>
+          <td>{% if i.revoked %}<span class="tv-badge off">отозван</span>{% elif i.expires_at and i.expires_at < now %}<span class="tv-badge off">истёк</span>{% else %}<span class="tv-badge">активен</span>{% endif %}</td>
+          <td>{% if not i.revoked %}<button class="ghost" type="button" data-revoke-invite="{{ i.id }}">Отозвать</button>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="tv-muted">Кодов пока нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="tv-card" style="margin-top:14px">
+    <h2>Подключённые ТВ-приставки</h2>
+    <table class="tv-table">
+      <thead><tr><th>Устройство</th><th>Приставка</th><th>Группа</th><th>Последняя связь</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {% for d in devices %}
+        <tr>
+          <td>{{ d.name }}<div class="tv-muted">id {{ d.id }}</div></td>
+          <td>{{ d.apartment }}</td>
+          <td>{{ d.floor }}</td>
+          <td>{% if d.last_seen_text %}{{ d.last_seen_text }}{% if d.stale %} <span class="tv-badge off">давно</span>{% endif %}{% else %}—{% endif %}</td>
+          <td>{% if d.revoked %}<span class="tv-badge off">отозван</span>{% else %}<span class="tv-badge">активен</span>{% endif %}</td>
+          <td>{% if not d.revoked %}<button class="ghost" type="button" data-revoke-device="{{ d.id }}">Отозвать</button>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="tv-muted">Приставок пока нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+<script>
+document.querySelectorAll("[data-revoke-invite]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    if (!confirm("Отозвать этот код?")) return;
+    await fetch(`/tv/invites/${button.dataset.revokeInvite}/revoke`, {method: "POST"});
+    location.reload();
+  });
+});
+document.querySelectorAll("[data-revoke-device]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    if (!confirm("Отозвать это устройство?")) return;
+    await fetch(`/tv/devices/${button.dataset.revokeDevice}/revoke`, {method: "POST"});
+    location.reload();
+  });
+});
+</script>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Группы ТВ (уровень 2)</h2>
+    <p class="muted">Группы создаются в разделе «Справочник: уровни и группы» как уровень 2. Этот список — только просмотр.</p>
+    <p class="muted">Группа задаёт, какие дубли видит приставка и из каких сетей ей можно подключаться.</p>
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_group') }}">
+        <label>Номер группы<input name="floor" type="number" min="0" max="100" value="1" required></label>
+        <label>Название<input name="name" placeholder="Подъезд 1"></label>
+        <label>Помещение<select name="location"><option value="">— не привязано —</option>{% for loc in locations %}<option value="{{ loc.name }}">{{ loc.name }}</option>{% endfor %}</select></label>
+        <label class="full">Разрешённые сети (CIDR через запятую)<input name="networks" placeholder="192.168.1.0/24, 10.10.0.0/24"></label>
+        <label class="full">Примечание<input name="note"></label>
+        <div class="full"><button class="btn" type="submit">Сохранить группу</button></div>
+    </form>
+
+    {% for g in groups %}
+    <div class="tv-card" style="margin-top:12px">
+        <b>{{ g.name or 'Группа' }} №{{ g.floor }}</b>
+        <div class="muted">{{ g.networks or 'сети не ограничены' }}{% if g.location %} · помещение: {{ g.location }}{% endif %}{% if g.note %} · {{ g.note }}{% endif %}</div>
+        <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_group_streams', floor=g.floor) }}">
+            {% for s in all_streams %}
+            <label class="full" style="display:flex;gap:8px;align-items:center">
+                <input type="checkbox" name="path" value="{{ s.path }}" {% if s.path in (group_streams.get(g.floor) or []) %}checked{% endif %}>
+                {{ s.path }} (камера {{ s.camera_id }})
+            </label>
+            {% endfor %}
+            <div class="full"><button class="btn" type="submit">Сохранить потоки группы</button></div>
+        </form>
+    </div>
+    {% else %}
+    <p class="muted">Групп пока нет — создайте первую.</p>
+    {% endfor %}
+</section>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Дубли: название и дислокация</h2>
+    <p class="muted">Как поток видит житель на телевизоре. Пустое название — берётся имя камеры.</p>
+    {% for s in all_streams %}
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_stream_meta') }}" style="margin-bottom:8px;border-bottom:1px solid #1c2b37;padding-bottom:8px">
+        <input type="hidden" name="path" value="{{ s.path }}">
+        <div class="full"><b>{{ s.path }}</b> · камера {{ s.camera_id }}</div>
+        <label>Название<input name="title" value="{{ s.title or '' }}" placeholder="Двор, вход"></label>
+        <label>Дислокация<select name="location"><option value="">— из камеры —</option>{% for loc in locations %}<option value="{{ loc.name }}" {% if s.location == loc.name %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}</select></label>
+        <label>Группа-этаж<input name="floor" type="number" value="{{ s.floor or '' }}" placeholder="1"></label>
+        <div class="full"><button class="btn" type="submit">Сохранить</button></div>
+    </form>
+    {% endfor %}
+</section>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Журнал устройств</h2>
+    <table class="tv-table">
+        <thead><tr><th>Приставка</th><th>Квартира</th><th>Группа</th><th>IP</th><th>Создана</th><th></th></tr></thead>
+        <tbody>
+        {% for d in devices %}
+            <tr>
+                <td>{{ d.name }}</td>
+                <td>{{ d.apartment }}</td>
+                <td>{{ d.floor }}</td>
+                <td>{{ d.ip or '—' }}</td>
+                <td>{{ d.created_at }}</td>
+                <td>{% if not d.revoked %}<button class="ghost" type="button" data-revoke-device="{{ d.id }}">Отозвать</button>{% endif %}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="6" class="muted">Устройств пока нет</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Камеры: группа и тип</h2>
+    <p class="muted">Камера попадает в группу по номеру «Группа-этаж». Признак «общая» — видна во всех группах. Тип/помещение — как подписать камеру жителю.</p>
+    {% for c in cameras %}
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_camera_meta') }}" style="margin-bottom:8px;border-bottom:1px solid #1c2b37;padding-bottom:8px">
+        <input type="hidden" name="id" value="{{ c.id }}">
+        <div class="full muted" style="font-size:10px">видимость: {% if (c.scope or (1 if c.shared else 2))|int == 1 %}весь объект{% elif c.level3 %}уровень {{ c.floor }} · группа {{ c.level3 }}{% else %}уровень {{ c.floor if c.floor is not none else '—' }}{% endif %}</div>
+        <input type="hidden" name="scope" value="{{ c.scope or (1 if c.shared else 2) }}">
+        <div class="full"><b>{{ c.id }}</b> · источник (raw, только сервер): <code>{{ c.source }}</code></div>
+        <div class="full muted" style="font-size:10px">дубль для ТВ: {% if c.tv_streams %}<code>{{ c.tv_streams|join(', ') }}</code>{% else %}не создан{% endif %}</div>
+        <label>Название<input name="name" value="{{ c.name or '' }}" placeholder="Вход в подъезд"></label>
+        <label>Тип / помещение<select name="location">{% for loc in locations %}<option value="{{ loc.name }}" {% if c.location == loc.name %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}</select></label>
+        <label>Уровень 1 — объект<input type="checkbox" name="scope_all" value="1" {% if (c.scope or 2)|int == 1 %}checked{% endif %}><span class="help" data-help="Камеру видят все приставки объекта: общий холл, вход в подъезд, парковка.">?</span></label>
+        <label>Уровень 2 — №{% if hierarchy.level2 %}<select name="floor">{% for item in hierarchy.level2 %}<option value="{{ item.value }}" {% if (c.floor|string) == (item.value|string) %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select>{% else %}<input name="floor" type="number" value="{{ c.floor if c.floor is not none else '' }}" placeholder="4">{% endif %}<span class="help" data-help="Номер второго уровня (этажа). Приставки этого уровня видят камеру, если она не ограничена третьим уровнем.">?</span></label>
+        <label>Уровень 3 — группа<input name="level3" list="l3-list" value="{{ c.level3 or '' }}" placeholder="B"><span class="help" data-help="Третья ступень: секция, крыло, офис. Камеру видят только приставки этого уровня и этой группы (например, глазок у двери секции).">?</span></label>
+        <label style="display:flex;gap:8px;align-items:center">Общая камера
+            <input type="checkbox" name="shared" value="1" {% if c.shared %}checked{% endif %}><span class="help" data-help="Общая камера видна всем приставкам объекта: холл, вход, парковка.">?</span>
+        </label>
+        <label>Домашний пресет<span class="help" data-help="Номер пресета камеры, куда она возвращается по кнопке «Домой», после круиза и автовозврата.">?</span><input name="home_preset" value="{{ (c.ptz_home_preset or '') if c.ptz_home_preset is defined else '' }}" placeholder="1"></label>
+        <label>Пресеты для круиза<span class="help" data-help="Пресеты через запятую (например 1,2,3). Камера по очереди переходит между ними с паузой.">?</span><input name="cruise_presets" value="{{ ((c.ptz_cruise or {}).get('presets') or [])|join(',') }}" placeholder="1,2,3"></label>
+        <label>Пауза круиза, сек<span class="help" data-help="Сколько секунд камера стоит на каждом пресете перед переходом к следующему.">?</span><input name="cruise_dwell" type="number" min="5" value="{{ ((c.ptz_cruise or {}).get('dwell_seconds') or 20) }}"></label>
+        <div class="full"><button class="btn" type="submit">Сохранить камеру</button></div>
+    </form>
+    {% else %}
+    <p class="muted">Камер нет.</p>
+    {% endfor %}
+</section>
+
+<section class="tv-card" style="margin-top:16px">
+    <h2>Справочник помещений</h2>
+    <p class="muted">Типы помещений для камер и дублей: подъезд, двор, паркинг, техпомещение, КПП.</p>
+    <form class="tv-form" method="post" action="{{ url_for('tv.tv_save_location') }}">
+        <label>Название<input name="name" placeholder="Подъезд 1"></label>
+        <label>Тип<select name="kind">
+            <option value="entrance">подъезд</option>
+            <option value="yard">двор</option>
+            <option value="parking">паркинг</option>
+            <option value="utility">техпомещение</option>
+            <option value="checkpoint">КПП</option>
+            <option value="other">другое</option>
+        </select></label>
+        <label class="full">Примечание<input name="note"></label>
+        <div class="full"><button class="btn" type="submit">Добавить помещение</button></div>
+    </form>
+    <table class="tv-table">
+        <thead><tr><th>Помещение</th><th>Тип</th><th>Примечание</th><th></th></tr></thead>
+        <tbody>
+        {% for loc in locations %}
+        <tr>
+            <td><form method="post" action="{{ url_for('tv.tv_rename_location', location_id=loc.id) }}" style="display:flex;gap:6px"><input name="name" value="{{ loc.name }}" style="min-width:160px"><button class="ghost" type="submit">Переименовать</button></form></td>
+            <td>{{ loc.kind }}</td>
+            <td>{{ loc.note }}</td>
+            <td><form method="post" action="{{ url_for('tv.tv_delete_location', location_id=loc.id) }}"><button class="ghost" type="submit">Удалить</button></form></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}
+{% block scripts %}
+{% endblock %}

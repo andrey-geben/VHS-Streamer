@@ -1,0 +1,2683 @@
+{% extends "base.html" %}
+{% block title %}Настройки — VHS-Streamer{% endblock %}
+{% block content %}
+
+<script>window.VHS_ANALOG_SUPPORT = {{ analog_support|tojson }};</script>
+
+<h2 style="margin-top:0">Настройки системы</h2>
+
+<!-- ============= ONVIF ============= -->
+<div class="card" id="onvif-card">
+    <h3 style="margin-top:0">ONVIF</h3>
+    <p class="muted">
+        Автоматическое обнаружение IP-камер в локальной сети через протокол ONVIF.
+        Нажмите «Найти камеры» — система просканирует сеть и покажет список
+        устройств. Для подключения к камере нужны логин и пароль, которые
+        вы задавали при её настройке.
+    </p>
+
+    <div class="form-row">
+        <button class="btn" onclick="onvifDiscover()" id="btn-onvif-discover">
+            🔍 Найти камеры (ONVIF + SADP)
+        </button>
+        <span class="muted" id="onvif-status" style="margin-left:10px; font-size:0.9em"></span>
+    </div>
+    <div class="form-row" style="flex-wrap:wrap; gap:14px; margin-bottom:12px">
+        <label><input type="checkbox" id="disc-ssdp" checked> SSDP / UPnP</label>
+        <label><input type="checkbox" id="disc-dahua" checked> Dahua / Amcrest</label>
+        <label><input type="checkbox" id="disc-isapi" checked> ISAPI (Hikvision)</label>
+        <span class="muted" style="font-size:0.82em">дополнительные методы к ONVIF/SADP</span>
+    </div>
+
+    <div class="form-row" style="margin-top:10px">
+        <label style="font-size:0.9em">Если камера не найдена автоматически — введите endpoint вручную</label>
+    </div>
+    <div class="form-row">
+        <input type="text" id="onvif-manual-ep"
+               placeholder="http://192.168.1.100/onvif/device_service"
+               style="flex:1">
+        <button class="btn secondary" onclick="openOnvifModalManual()"
+                style="margin-left:8px">Подключить вручную</button>
+    </div>
+
+    <div id="onvif-results" style="display:none; margin-top:14px">
+        <table id="onvif-table">
+            <thead>
+                <tr>
+                    <th style="width:12%">IP</th>
+                    <th style="width:12%">Источник</th>
+                    <th>Имя / Модель</th>
+                    <th style="width:22%">MAC / S/N</th>
+                    <th>Endpoint</th>
+                    <th style="width:10%">Действия</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+<!-- ============= КАМЕРЫ ============= -->
+<div class="card">
+    <h3 style="margin-top:0; display:flex; justify-content:space-between; align-items:center">
+               Камеры
+        <button class="btn" onclick="openCameraModal()">+ Добавить камеру</button>
+    </h3>
+
+    {% if analog_support %}
+    <div class="form-row" style="margin-bottom:10px">
+        <button class="btn" onclick="discoverLocalDevices()" id="btn-discover-local">
+            🔍 Найти локальные устройства
+        </button>
+        <button class="btn" onclick="checkAnalogSignals()" id="btn-check-analog-signal">
+            📡 Проверить сигнал на аналоговых входах
+        </button>
+        <span class="muted" id="discover-local-status"
+              style="margin-left:10px; font-size:0.9em"></span>
+    </div>
+
+    <div id="local-devices-results" style="display:none; margin-bottom:16px">
+        <table id="local-devices-table">
+            <thead>
+                <tr>
+                    <th>Устройство</th>
+                    <th>Транспорт</th>
+                    <th>Индекс</th>
+                    <th>Источник</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <div id="analog-signal-results" style="display:none; margin-bottom:16px">
+        <table id="analog-signal-table">
+            <thead>
+                <tr>
+                    <th>Вход</th>
+                    <th>Карта</th>
+                    <th>Индекс</th>
+                    <th>Сигнал</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    {% endif %}
+    </h3>
+    <table id="cameras-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Название</th>
+                <th>Тип</th>
+                <th>Вендор</th>
+                <th>Источник</th>
+                <th>Индекс</th>
+                <th>Аудио</th>
+                <th>Архив</th>
+                <th>PTZ</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<!-- ============= АРХИВ ============= -->
+<div class="card">
+    <h3 style="margin-top:0; display:flex; justify-content:space-between; align-items:center; gap:12px">
+        <span>Архив (циклическая запись)</span>
+        <button class="btn" onclick="openArchiveWizard()">Настроить архив</button>
+    </h3>
+    <input type="checkbox" id="arch-enabled" hidden>
+    <div style="background:#14161a; border:1px solid #2a2f37; border-radius:8px;
+                padding:14px 16px; margin-bottom:14px">
+        <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap">
+            <div>
+                <span class="muted" style="font-size:0.85em">Внешний носитель</span><br>
+                <b id="arch-wizard-status">не настроен</b>
+            </div>
+            <div style="text-align:right">
+                <span class="muted" style="font-size:0.85em">Глубина архива</span><br>
+                <b id="arch-wizard-depth">—</b>
+            </div>
+        </div>
+        <p class="muted" id="arch-wizard-reason" style="margin:8px 0 0"></p>
+        <p id="arch-wizard-estimate" style="margin:8px 0 0; font-size:0.9em"></p>
+    </div>
+
+    <details id="archive-advanced">
+        <summary class="muted" style="cursor:pointer; margin-bottom:10px">
+            Дополнительные параметры
+        </summary>
+        <div class="form-row"><label>Путь архива (общий)</label>
+            <input type="text" id="arch-path" placeholder="/mnt/vhs-archive"></div>
+        <div class="form-row"><label>Длина сегмента (мин)</label>
+            <input type="number" id="arch-segment" min="1" max="120"></div>
+        <div class="form-row"><label>Лимит по размеру (ГБ)</label>
+            <input type="number" id="arch-size" min="1"></div>
+        <div class="form-row"><label>Хранить (дней)</label>
+            <input type="number" id="arch-age" min="1"></div>
+        <div class="form-row"><label>Кодек</label>
+            <select id="arch-codec">
+                <option value="mp4v">mp4v (MP4)</option>
+                <option value="XVID">XVID (AVI)</option>
+                <option value="MJPG">MJPG (AVI)</option>
+            </select></div>
+        <div class="form-row"><label>Расширение</label>
+            <input type="text" id="arch-ext"></div>
+        <button class="btn" onclick="saveArchive()">Сохранить параметры</button>
+        <p class="muted">Изменение общего пути архива требует перезапуска сервера.</p>
+    </details>
+</div>
+
+<!-- ============= ПОТОКИ RTSP ============= -->
+<div class="card" id="streams-card">
+    <h3 style="margin-top:0">Дублирование потока (RTSP через MediaMTX)</h3>
+    <p class="muted">
+        С одной камеры можно создать до <b>3</b> потоков.
+        Готовые RTSP-адреса для копирования появятся в таблице ниже.
+    </p>
+
+    <div class="form-row">
+        <label>Камера-источник</label>
+        <select id="stream-camera" style="flex:1">
+            <option value="">— выберите камеру —</option>
+        </select>
+    </div>
+
+    <div class="form-row">
+        <label>Транскодировать</label>
+        <input type="checkbox" id="stream-transcode"
+               onchange="updateTranscodeBlock()">
+        <span class="muted" style="margin-left:8px">
+            если нужно снизить качество / битрейт для удалённого клиента
+        </span>
+    </div>
+
+    <div id="transcode-block" style="display:none;
+                                     background:#14161a;
+                                     border:1px solid #2a2f37;
+                                     border-radius:6px;
+                                     padding:14px;
+                                     margin-top:8px;">
+
+        <div class="form-row">
+            <label>Кодек</label>
+            <select id="tc-codec" style="flex:1" onchange="updateLoadEstimate()">
+                <option value="libx264">libx264 (CPU) — загрузка</option>
+            </select>
+            <span class="muted" id="tc-codec-note" style="margin-left:8px; font-size:0.85em"></span>
+        </div>
+
+        <div class="form-row" style="align-items:flex-start">
+            <label style="padding-top:6px">Пресет</label>
+            <div id="tc-presets" style="display:flex; flex-wrap:wrap; gap:6px; flex:1"></div>
+        </div>
+
+        <div class="form-row" style="display:grid;
+                                      grid-template-columns:1fr 1fr 1fr;
+                                      gap:8px">
+            <div>
+                <label style="font-size:0.85em">Битрейт</label>
+                <input type="text" id="tc-bitrate" value="600k"
+                       style="width:100%" onchange="updateLoadEstimate()">
+            </div>
+            <div>
+                <label style="font-size:0.85em">Разрешение (scale)</label>
+                <input type="text" id="tc-scale" value="640:-2"
+                       style="width:100%" onchange="updateLoadEstimate()">
+            </div>
+            <div>
+                <label style="font-size:0.85em">FPS</label>
+                <input type="number" id="tc-fps" value="15" min="1" max="60"
+                       style="width:100%" onchange="updateLoadEstimate()">
+            </div>
+        </div>
+
+        <div id="tc-load" class="muted" style="margin-top:8px; font-size:0.9em"></div>
+    </div>
+
+    <button class="btn" onclick="createStream()" style="margin-top:12px">+ Создать поток</button>
+
+    <div id="streams-load-warning" class="muted" style="margin-top:8px"></div>
+
+    <h4 style="margin-top:20px">Существующие потоки</h4>
+    <table id="streams-table">
+        <thead>
+            <tr>
+                <th style="width:12%">ID</th>
+                <th style="width:14%">Камера</th>
+                <th>RTSP-адреса для копирования</th>
+                <th style="width:18%">Тип</th>
+                <th style="width:12%">Статус</th>
+                <th style="width:14%">Действия</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<!-- ============= ДИАГНОСТИКА ============= -->
+<div class="card">
+    <h3 style="margin-top:0">Диагностика</h3>
+    <p class="muted">
+        Собирает информацию о системе, конфигурации (без паролей),
+        состоянии MediaMTX, устройствах FFmpeg и последние строки логов.
+    </p>
+    <button class="btn" onclick="downloadDiagnostics()">Скачать диагностику</button>
+    <p class="muted" style="margin-top:8px">
+        Лог: <code>logs/vhs-streamer.log</code> (ротация 10 МБ × 3).
+    </p>
+</div>
+
+{% if user and user.role == 'admin' %}
+<!-- ============= БЕЗОПАСНОСТЬ ============= -->
+<div class="card" id="security-card">
+    <h3 style="margin-top:0">Безопасность</h3>
+    <p class="muted">Раздел виден только администраторам.</p>
+    <h4>Пользователи</h4>
+    <table id="users-table">
+        <thead>
+            <tr><th>Логин</th><th>Пароль</th><th>Роль</th><th></th></tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+    <button class="btn secondary" onclick="addUserRow()">+ Добавить пользователя</button>
+
+    <h4 style="margin-top:24px">Ключ интеграции</h4>
+    <p class="muted">
+        Используется Viewer и Security для доступа к
+        <code>/api/integration/streams</code>. Передаётся в заголовке
+        <code>X-VHS-Key</code> (совместим с <code>X-API-Token</code>).
+        Для каждого Viewer, подключающего этот Streamer, укажите этот ключ.
+    </p>
+    <div class="form-row">
+        <label>Ключ Streamer</label>
+        <input type="text" id="api-token" style="flex:1">
+        <button class="btn secondary" type="button" onclick="generateToken()">Сгенерировать</button>
+    </div>
+    <button class="btn" onclick="saveSecurity()" style="margin-top:12px">Сохранить</button>
+</div>
+{% endif %}
+
+<!-- ============= СТИЛИ МОДАЛКИ ============= -->
+<style>
+    #camera-modal .cam-modal-body .form-row {
+        display: grid !important;
+        grid-template-columns: 170px 1fr;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+    #camera-modal .cam-modal-body .form-row > label {
+        min-width: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        text-align: right;
+        font-size: 0.92em;
+        color: #8b96a5;
+    }
+    #camera-modal .cam-modal-body .form-row > input,
+    #camera-modal .cam-modal-body .form-row > select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+    #camera-modal .cam-modal-body .form-row > .muted {
+        grid-column: 2;
+        font-size: 0.8em;
+        color: #8b96a5;
+        margin-top: -4px;
+    }
+    #camera-modal .cam-modal-body .form-row.checkbox-row {
+        align-items: center;
+    }
+    #camera-modal .cam-modal-body .form-row.checkbox-row > input[type=checkbox] {
+        justify-self: start;
+        width: auto;
+    }
+    #camera-modal .autofill-box {
+        background: #14161a;
+        border: 1px solid #2a2f37;
+        border-radius: 6px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
+        overflow-x: hidden;
+    }
+    #camera-modal .autofill-box .title {
+        font-size: 0.9em;
+        color: #8b96a5;
+        margin-bottom: 12px;
+    }
+    #camera-modal .autofill-box .row {
+        display: grid;
+        grid-template-columns: 120px 1fr 90px 1fr;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+    #camera-modal .autofill-box .row.full {
+        grid-template-columns: 120px 1fr;
+    }
+    #camera-modal .autofill-box .row.stream {
+        grid-template-columns: 120px 1fr auto;
+    }
+    #camera-modal .autofill-box .row label {
+        min-width: 0;
+        text-align: right;
+        font-size: 0.88em;
+        color: #8b96a5;
+        margin: 0;
+    }
+    #camera-modal .autofill-box input,
+    #camera-modal .autofill-box select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+    #camera-modal .ptz-btn {
+        background: #2a2f37;
+        color: #e8e8e8;
+        border: 1px solid #3a4150;
+        border-radius: 4px;
+        padding: 6px;
+        font-size: 1.05em;
+        cursor: pointer;
+        height: 40px;
+        min-width: 40px;
+        user-select: none;
+        transition: background 0.1s;
+    }
+    #camera-modal .ptz-btn:hover { background: #3a4150; }
+    #camera-modal .ptz-btn:active { background: #2a6df4; }
+    #camera-modal .ptz-btn.ptz-home { font-size: 1.1em; color: #57d87a; }
+    #camera-modal .ptz-preset-row {
+        display: flex; gap: 6px; align-items: center;
+        background: #14161a; border: 1px solid #2a2f37;
+        border-radius: 4px; padding: 4px 8px; margin-bottom: 4px;
+    }
+    #camera-modal .ptz-preset-row .name {
+        flex: 1; font-size: 0.9em;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    #camera-modal .ptz-preset-row .btn-mini {
+        background: #3a4150; color: #fff; border: none;
+        border-radius: 3px; padding: 2px 8px; cursor: pointer;
+        font-size: 0.8em;
+    }
+    #camera-modal .ptz-preset-row .btn-mini:hover { background: #2a6df4; }
+    #camera-modal .ptz-preset-row .btn-mini.danger { background: #b13a3a; }
+</style>
+
+<!-- ============= МОДАЛКА КАМЕРЫ ============= -->
+<div id="camera-modal" style="display:none;
+                              position:fixed; inset:0;
+                              background:rgba(0,0,0,.6); z-index:100;
+                              align-items:center; justify-content:center;">
+    <div style="background:#1e2126;
+                border-radius:10px;
+                border:1px solid #2a2f37;
+                width:800px; max-width:95vw;
+                height:85vh; max-height:850px;
+                display:flex; flex-direction:column;
+                overflow:hidden;">
+
+        <div style="padding:20px 28px 12px;
+                    border-bottom:1px solid #2a2f37;
+                    flex-shrink:0;">
+            <h3 style="margin:0" id="modal-title">Камера</h3>
+        </div>
+
+        <div class="cam-modal-body" style="padding:18px 28px; flex:1; overflow-y:auto; overflow-x:hidden;">
+
+            <div class="form-row"><label>ID (латиница)</label>
+                <input type="text" id="m-id" placeholder="cam_1"></div>
+
+            <div class="form-row"><label>Название</label>
+                <input type="text" id="m-name" placeholder="Входная дверь"></div>
+
+            <div class="form-row"><label>Тип</label>
+                <select id="m-type">
+                    <option value="ip">IP (RTSP/HTTP)</option>
+                    {% if analog_support %}<option value="analog">Аналоговая (USB/карта)</option>{% endif %}
+                </select></div>
+
+            <div id="m-ip-autofill" class="autofill-box" style="display:none">
+                <div class="title">
+                    Быстрое заполнение RTSP (Hikvision, Dahua, Reolink, Axis)
+                </div>
+
+                <div class="row full">
+                    <label>Вендор</label>
+                    <select id="m-vendor" onchange="onVendorChange()">
+                        <option value="">— выберите вендора —</option>
+                    </select>
+                </div>
+
+                <div class="row">
+                    <label>IP-адрес</label>
+                    <input type="text" id="m-ip" placeholder="192.168.1.100">
+                    <label>Порт</label>
+                    <input type="number" id="m-port" value="554" min="1" max="65535">
+                </div>
+
+                <div class="row">
+                    <label>Логин</label>
+                    <input type="text" id="m-ip-user" placeholder="admin">
+                    <label>Пароль</label>
+                    <input type="password" id="m-ip-pass">
+                </div>
+
+                <div class="row stream">
+                    <label>Поток</label>
+                    <select id="m-vendor-stream">
+                        <option value="">— сначала выберите вендора —</option>
+                    </select>
+                    <button class="btn" type="button" onclick="autofillRtsp()">
+                        Сгенерировать URL
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-row"><label>Источник</label>
+                <input type="text" id="m-source"
+                       placeholder="rtsp://... или имя dshow"></div>
+
+            <div class="form-row" id="row-capture-index" {% if not analog_support %}style="display:none"{% endif %}><label>Индекс захвата</label>
+                <input type="number" id="m-capture-index" placeholder="0" min="0">
+                <span class="muted">для аналоговой камеры</span></div>
+
+            <div class="form-row"><label>Транспорт (IP)</label>
+                <select id="m-transport">
+                    <option value="">— по умолчанию —</option>
+                    <option value="tcp">tcp</option>
+                    <option value="udp">udp</option>
+                </select></div>
+
+            <div class="form-row"><label>FPS показа</label>
+                <input type="number" id="m-fps" value="10" min="1" max="60">
+                <span class="muted">рекомендуется 10 для просмотра/детекции</span></div>
+
+            <div class="form-row"><label>Ширина показа</label>
+                <input type="number" id="m-width" value="640">
+                <span class="muted">рекомендуется 640×360</span></div>
+
+            <div class="form-row"><label>Высота показа</label>
+                <input type="number" id="m-height" value="360"></div>
+
+            <div class="form-row"><label>Группа для Android TV</label>
+                <input type="number" id="m-floor" value="0" min="0" max="100">
+                <span class="muted">0 — не назначена</span></div>
+            <div class="form-row checkbox-row">
+                <label>Общая камера</label>
+                <input type="checkbox" id="m-outdoor">
+                <span class="muted">доступна во всех группах</span>
+            </div>
+
+            <!-- Аудио -->
+            <div class="form-row checkbox-row" id="row-audio-enable"
+                 style="display:none;
+                        grid-template-columns: 170px auto 1fr auto;">
+                <label>Захватывать звук</label>
+                <input type="checkbox" id="m-audio">
+                <button class="btn secondary" type="button"
+                        style="padding:4px 12px; font-size:0.85em; white-space:nowrap; justify-self:start"
+                        onclick="probeAudio()"
+                        id="btn-probe-audio">Проверить звук</button>
+                <span class="muted" id="probe-audio-status"
+                      style="font-size:0.85em; white-space:nowrap"></span>
+            </div>
+
+            <!-- Архив: режим записи -->
+            <div class="form-row">
+                <label>Режим записи</label>
+                <select id="m-record-mode" onchange="onRecordModeChange()">
+                    <option value="off">Отключена</option>
+                    <option value="always">Постоянная (DVR)</option>
+                    <option value="events">Только по событиям</option>
+                </select>
+            </div>
+
+            <div class="form-row" id="row-archive-path" style="display:none">
+                <label>Путь архива</label>
+                <input type="text" id="m-archive-path"
+                       placeholder="Пусто — использовать общий путь">
+            </div>
+            <p class="hint" id="archive-path-hint"
+               style="display:none;
+                      margin-left:182px;
+                      font-size:0.82em;
+                      color:#8b96a5;
+                      line-height:1.5;
+                      margin-top:-4px;">
+                Укажите свою папку для этой камеры, если нужно писать в отдельное
+                место (например, на NAS или внешний диск). Если оставить пустым —
+                используется глобальный путь из раздела «Архив».
+            </p>
+
+            <!-- Параметры записи по событиям -->
+            <div class="form-row" id="row-event-duration" style="display:none">
+                <label>Максимум записи (сек)</label>
+                <input type="number" id="m-event-duration" value="30"
+                       min="5" max="3600">
+            </div>
+            <div class="form-row" id="row-event-pre" style="display:none">
+                <label>До события (сек)</label>
+                <input type="number" id="m-event-pre" value="2" min="0" max="30">
+            </div>
+            <div class="form-row" id="row-event-post" style="display:none">
+                <label>После события (сек)</label>
+                <input type="number" id="m-event-post" value="2" min="0" max="30">
+            </div>
+            <p class="hint" id="event-duration-hint"
+               style="display:none;
+                      margin-left:182px;
+                      font-size:0.82em;
+                      color:#8b96a5;
+                      line-height:1.5;
+                      margin-top:-4px;">
+                В архив попадёт клип: несколько секунд до начала события,
+                само событие и несколько секунд после окончания. Если
+                событие не завершилось — используется максимум записи.
+            </p>
+
+            <div class="form-row" id="row-event-topics"
+                 style="display:none; align-items:flex-start">
+                <label style="padding-top:6px">Типы событий</label>
+                <div style="display:flex; flex-direction:column; gap:4px">
+                    <label style="font-size:0.9em; color:#e8e8e8;
+                                  display:flex; align-items:center; gap:8px">
+                        <input type="checkbox" class="m-event-topic"
+                               value="motion" checked>
+                        Движение
+                    </label>
+                    <label style="font-size:0.9em; color:#e8e8e8;
+                                  display:flex; align-items:center; gap:8px">
+                        <input type="checkbox" class="m-event-topic"
+                               value="input">
+                        Тревожный вход
+                    </label>
+                    <label style="font-size:0.9em; color:#e8e8e8;
+                                  display:flex; align-items:center; gap:8px">
+                        <input type="checkbox" class="m-event-topic"
+                               value="tamper">
+                        Вскрытие корпуса
+                    </label>
+                    <label style="font-size:0.9em; color:#e8e8e8;
+                                  display:flex; align-items:center; gap:8px">
+                        <input type="checkbox" class="m-event-topic"
+                               value="storage">
+                        Проблемы с носителем
+                    </label>
+                    <label style="font-size:0.9em; color:#e8e8e8;
+                                  display:flex; align-items:center; gap:8px">
+                        <input type="checkbox" class="m-event-topic"
+                               value="network">
+                        Потеря сети
+                    </label>
+                </div>
+            </div>
+
+                        <!-- Motion detection (OpenCV) -->
+            <div class="form-row checkbox-row" id="row-md-enable">
+                <label>Motion detection (OpenCV)</label>
+                <input type="checkbox" id="m-md-enabled"
+                       onchange="updateMdVisibility()">
+                <span class="muted" style="font-size:0.85em">
+                    независимо от ONVIF Events
+                </span>
+            </div>
+
+            <div class="form-row" id="row-md-min-area">
+                <label>Чувствительность</label>
+                <div style="display:flex; align-items:center; gap:12px">
+                    <input type="range" id="m-md-min-area"
+                           min="100" max="5000" step="50" value="500"
+                           style="flex:1" oninput="updateMdSliderLabel()">
+                    <span id="m-md-min-area-label" class="muted"
+                          style="min-width:140px; text-align:right">500 px</span>
+                </div>
+            </div>
+            <p class="hint" id="md-hint"
+               style="margin-left:182px; font-size:0.82em; color:#8b96a5;
+                      margin-top:-4px; line-height:1.5;">
+                Меньше — чувствительнее (ловит мелкое движение), но больше
+                ложных срабатываний. Больше — реагирует только на крупные
+                объекты. Нагрузка на CPU: ~5–15% одного ядра на камеру.
+            </p>
+
+            <!-- PTZ -->
+            <div id="m-ptz-section"
+                 style="display:none; margin-top:20px;
+                        padding-top:16px;
+                        border-top:1px solid #2a2f37;">
+                <div style="display:flex; align-items:center;
+                            justify-content:space-between; margin-bottom:12px;">
+                    <div style="font-weight:600; color:#e8e8e8; font-size:1.05em;">
+                        PTZ-управление
+                    </div>
+                    <span class="muted" id="m-ptz-status" style="font-size:0.85em;"></span>
+                </div>
+
+                <div style="display:grid;
+                            grid-template-columns: 200px 130px 1fr;
+                            gap:20px; align-items:start;">
+
+                    <div>
+                        <div style="font-size:0.85em; color:#8b96a5;
+                                    margin-bottom:6px; text-align:center;">
+                            Поворот
+                        </div>
+                        <div style="display:grid;
+                                    grid-template-columns: repeat(3, 1fr);
+                                    gap:4px;">
+                            <button class="ptz-btn" type="button" data-pan="-1" data-tilt="1">↖</button>
+                            <button class="ptz-btn" type="button" data-pan="0" data-tilt="1">↑</button>
+                            <button class="ptz-btn" type="button" data-pan="1" data-tilt="1">↗</button>
+                            <button class="ptz-btn" type="button" data-pan="-1" data-tilt="0">←</button>
+                            <button class="ptz-btn ptz-home" type="button" title="В исходное положение">⌂</button>
+                            <button class="ptz-btn" type="button" data-pan="1" data-tilt="0">→</button>
+                            <button class="ptz-btn" type="button" data-pan="-1" data-tilt="-1">↙</button>
+                            <button class="ptz-btn" type="button" data-pan="0" data-tilt="-1">↓</button>
+                            <button class="ptz-btn" type="button" data-pan="1" data-tilt="-1">↘</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style="font-size:0.85em; color:#8b96a5;
+                                    margin-bottom:6px; text-align:center;">
+                            Зум
+                        </div>
+                        <div style="display:grid; grid-template-columns: 1fr; gap:4px;">
+                            <button class="ptz-btn" type="button" data-zoom="1"
+                                    style="height:60px; font-size:1.4em;">＋</button>
+                            <button class="ptz-btn" type="button" data-zoom="-1"
+                                    style="height:60px; font-size:1.4em;">−</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style="display:flex; justify-content:space-between;
+                                    align-items:center; margin-bottom:6px;">
+                            <span style="font-size:0.85em; color:#8b96a5;">
+                                Пресеты
+                            </span>
+                            <button class="btn secondary" type="button"
+                                    style="padding:2px 10px; font-size:0.8em;"
+                                    onclick="ptzSavePreset()">
+                                + Сохранить текущее
+                            </button>
+                        </div>
+                        <div id="m-ptz-presets"
+                             style="max-height:180px; overflow-y:auto;"></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div style="padding:14px 28px 20px;
+                    border-top:1px solid #2a2f37;
+                    text-align:right;
+                    flex-shrink:0;">
+            <button class="btn secondary" onclick="closeCameraModal()">Отмена</button>
+            <button class="btn" onclick="saveCamera()">Сохранить</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============= МОДАЛКА ЛИМИТА ПОТОКОВ ============= -->
+<div id="limit-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:110;">
+    <div style="background:#1e2126; padding:24px; border-radius:10px; max-width:620px; margin:60px auto; border:1px solid #2a2f37; max-height:85vh; overflow-y:auto;">
+        <h3 style="margin-top:0; color:#f5b944">Достигнут лимит: 3 потока на камеру</h3>
+        <p>У камеры <b id="limit-camera-name"></b> уже <b>3</b> потока — это максимум. Чтобы создать новый, нужно заменить один из существующих.</p>
+        <div id="limit-streams-list" style="margin-top:14px"></div>
+        <div style="text-align:right; margin-top:20px">
+            <button class="btn secondary" onclick="closeLimitModal()">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============= МОДАЛКА РЕДАКТИРОВАНИЯ ПОТОКА ============= -->
+<div id="edit-stream-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:115;">
+    <div style="background:#1e2126; padding:24px; border-radius:10px; max-width:560px; margin:60px auto; border:1px solid #2a2f37; max-height:85vh; overflow-y:auto;">
+        <h3 style="margin-top:0">Редактирование потока</h3>
+
+        <p class="muted" style="margin-top:-4px; margin-bottom:14px">
+            Поток: <b id="esm-stream-id"></b>
+        </p>
+
+        <div class="form-row">
+            <label>RTSP-адрес</label>
+            <input type="text" id="esm-path" placeholder="/my_path" style="flex:1">
+        </div>
+        <p class="muted" style="margin-top:-4px; margin-bottom:12px; font-size:0.82em">
+            Должен начинаться с «/». Не может быть «/», «/__raw_*»,
+            содержать пробелы или совпадать с другим потоком.
+            <b>При смене все текущие читатели отключатся</b> — у MediaMTX нет rename.
+        </p>
+
+        <div class="form-row">
+            <label>Белый список IP</label>
+            <input type="text" id="esm-allowed-ips"
+                   placeholder="192.168.1.0/24, 10.0.0.5" style="flex:1">
+        </div>
+        <p class="muted" style="margin-top:-4px; margin-bottom:12px; font-size:0.82em">
+            Через запятую. IP или CIDR. Пусто = доступ с любого IP.
+        </p>
+
+        <div class="form-row">
+            <label>Пароль на чтение</label>
+            <input type="password" id="esm-read-password"
+                   placeholder="Пусто = не менять" style="flex:1">
+        </div>
+        <p class="muted" style="margin-top:-4px; margin-bottom:12px; font-size:0.82em">
+            ⚠️ RTSP без TLS: пароль передаётся открытым текстом.
+            Без VPN/локальной сети есть риск перехвата.
+            VLC и другие плееры кэшируют учётные данные — смена пароля
+            может не примениться до очистки кэша у клиента.
+        </p>
+
+        <div id="esm-error" style="display:none; color:#f16a6a; font-size:0.9em;
+                                   background:#2a1a1a; border:1px solid #4a2a2a;
+                                   border-radius:4px; padding:8px 12px;
+                                   margin-bottom:12px;"></div>
+
+                <div style="text-align:right; margin-top:20px">
+            <button class="btn secondary" onclick="closeEditStreamModal()">Отмена</button>
+            <button class="btn" onclick="saveEditStream()" id="esm-save-btn">Сохранить</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============= МОДАЛКА «ПОТОК СОЗДАН» (пароль показывается 1 раз) ============= -->
+<div id="stream-created-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:118;">
+    <div style="background:#1e2126; padding:24px; border-radius:10px; max-width:520px; margin:60px auto; border:1px solid #2a2f37; max-height:85vh; overflow-y:auto;">
+        <h3 style="margin-top:0; color:#57d87a">✓ Поток создан</h3>
+
+        <p class="muted" style="margin-top:-4px; margin-bottom:14px">
+            ID: <b id="scm-stream-id"></b><br>
+            Путь: <code id="scm-stream-path"></code>
+        </p>
+
+               <p style="margin-bottom:8px"><b>Пароль на чтение:</b></p>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px">
+            <input type="text" id="scm-password" readonly
+                   style="flex:1; font-family:monospace; font-size:1.05em;
+                          background:#14161a; padding:8px 12px;
+                          border:1px solid #2a2f37; border-radius:4px;
+                          color:#e8e8e8">
+            <button class="btn" type="button" onclick="copyStreamPassword()">📋 Скопировать</button>
+        </div>
+
+        <div id="scm-urls-block" style="display:none; margin-bottom:14px">
+            <p style="margin-bottom:6px"><b>Готовые RTSP-адреса (с паролем):</b></p>
+            <div id="scm-urls-list"></div>
+            <p class="muted" style="font-size:0.82em; margin-top:6px">
+                Эти URL работают сразу — можно вставить в VLC/плеер.
+                ⚠️ Пароль в URL передаётся открытым текстом (RTSP без TLS).
+            </p>
+        </div>
+
+        <div style="background:#2a1a1a; border:1px solid #4a2a2a; border-radius:4px;
+                    padding:8px 12px; margin-bottom:18px;
+                    color:#f16a6a; font-size:0.9em">
+            ⚠️ Пароль показывается <b>один раз</b>. Сохраните его сейчас —
+            позже увидеть нельзя, только сменить (кнопка ✎ у потока).
+        </div>
+
+        <p class="muted" style="font-size:0.85em; margin-bottom:14px">
+            Для подключения к потоку используйте логин <code>vhs_&lt;ID&gt;</code>
+            и этот пароль. Поток защищён от чтения без авторизации.
+        </p>
+
+        <div style="text-align:right">
+            <button class="btn" onclick="closeStreamCreatedModal()">Я сохранил пароль</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============= МОДАЛКА ONVIF ============= -->
+<div id="onvif-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:120;">
+    <div style="background:#1e2126; padding:24px; border-radius:10px; max-width:640px; margin:60px auto; border:1px solid #2a2f37; max-height:85vh; overflow-y:auto;">
+        <h3 style="margin-top:0">Подключение к ONVIF-камере</h3>
+
+        <div class="form-row">
+            <label>Endpoint</label>
+            <input type="text" id="onvif-ep" readonly style="flex:1; color:#8b96a5">
+        </div>
+        <div class="form-row">
+            <label>Логин</label>
+            <input type="text" id="onvif-user" placeholder="admin" style="flex:1">
+        </div>
+        <div class="form-row">
+            <label>Пароль</label>
+            <input type="password" id="onvif-pass" placeholder="" style="flex:1">
+        </div>
+
+        <button class="btn" onclick="onvifProbe()" id="btn-onvif-probe">
+            Получить RTSP-адреса
+        </button>
+        <span class="muted" id="onvif-probe-status"
+              style="margin-left:10px; font-size:0.9em"></span>
+
+        <div id="onvif-probe-result" style="display:none; margin-top:14px">
+            <h4 style="margin-top:0">Информация об устройстве</h4>
+            <table id="onvif-device-info"></table>
+
+            <h4 style="margin-top:16px">Профили и RTSP-адреса</h4>
+            <table id="onvif-profiles">
+                <thead>
+                    <tr>
+                        <th>Профиль</th>
+                        <th>RTSP-адрес</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div style="text-align:right; margin-top:20px">
+            <button class="btn secondary" onclick="closeOnvifModal()">Закрыть</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============= МАСТЕР АРХИВА ============= -->
+<div id="archive-wizard-modal" style="display:none; position:fixed; inset:0;
+            background:rgba(0,0,0,.65); z-index:125; align-items:center; justify-content:center;">
+    <div style="background:#1e2126; border:1px solid #2a2f37; border-radius:10px;
+                width:min(760px, calc(100vw - 32px)); max-height:90vh; overflow:auto;
+                padding:22px 26px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px">
+            <h3 style="margin:0">Мастер подключения архива</h3>
+            <button class="btn secondary" onclick="closeArchiveWizard()">✕</button>
+        </div>
+        <p class="muted" style="margin:8px 0 16px">
+            Выберите внешний носитель и глубину хранения. Система подскажет,
+            сколько места потребуется и хватит ли его.
+        </p>
+
+        <div style="background:#14161a; border:1px solid #2a2f37; border-radius:8px;
+                    padding:14px; margin-bottom:14px">
+            <b>1. Место хранения</b>
+            <div class="form-row" style="margin-top:10px">
+                <label>Найденные носители</label>
+                <select id="aw-mount" onchange="awPickMount()" style="flex:1">
+                    <option value="">— выбрать вручную —</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label>Путь</label>
+                <input type="text" id="aw-path" placeholder="/mnt/vhs-archive" style="flex:1">
+            </div>
+            <button class="btn secondary" onclick="awCheckPath()">Проверить путь</button>
+            <span class="muted" id="aw-path-status" style="margin-left:10px; font-size:0.9em"></span>
+        </div>
+
+        <div style="background:#14161a; border:1px solid #2a2f37; border-radius:8px;
+                    padding:14px; margin-bottom:14px">
+            <b>2. Глубина архива</b>
+            <div class="form-row" style="margin-top:10px">
+                <label>Хранить, дней</label>
+                <input type="number" id="aw-days" min="1" max="3650" value="30"
+                       onchange="awRefreshEstimate()" oninput="awRefreshEstimate()"
+                       style="width:150px">
+            </div>
+            <div id="aw-estimate" style="font-size:0.9em"></div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px">
+            <button class="btn secondary" onclick="closeArchiveWizard()">Отмена</button>
+            <button class="btn" id="aw-save" onclick="awSave()">Сохранить и включить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// =====================================================================
+// Общие утилиты
+// =====================================================================
+async function api(method, url, body) {
+    const opts = { method, headers: { 'Accept': 'application/json' } };
+    if (body !== undefined) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+    }
+    const r = await fetch(url, opts);
+    const isJson = (r.headers.get('content-type') || '').includes('application/json');
+    const data = isJson ? await r.json() : null;
+    if (!r.ok) {
+        const msg = (data && data.error) ? data.error : ('Ошибка ' + r.status);
+        showToast(msg, true);
+        throw new Error(msg);
+    }
+    return data;
+}
+
+function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+}
+
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        showToast('Скопировано: ' + text);
+    } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            document.execCommand('copy');
+            showToast('Скопировано: ' + text);
+        } catch (err) {
+            showToast('Не удалось скопировать', true);
+        }
+        document.body.removeChild(ta);
+    }
+}
+
+let camerasList = [];
+let allStreams = [];
+let transcodeCodecs = null;
+let cameraVendors = null;
+let selectedPresetId = 'mobile';
+let _onvifDevices = [];
+let _onvifCurrentDevice = null;
+let _ptzProfileToken = null;
+let _ptzBound = false;
+const MAX_PER_CAMERA = 3;
+
+// =====================================================================
+// КАМЕРЫ
+// =====================================================================
+async function loadCameras() {
+    camerasList = await api('GET', '/api/cameras');
+    const tbody = document.querySelector('#cameras-table tbody');
+    tbody.innerHTML = '';
+    camerasList.forEach(c => {
+        const tr = document.createElement('tr');
+        const idx = (c.capture_index === null || c.capture_index === undefined)
+            ? '<span class="muted">—</span>'
+            : c.capture_index;
+
+        let audioCell;
+        if (c.type !== 'ip') {
+            audioCell = '<span class="muted">—</span>';
+        } else if (c.has_audio === null || c.has_audio === undefined) {
+            audioCell = '<span class="muted">?</span>';
+        } else if (!c.has_audio) {
+            audioCell = '<span class="muted">нет</span>';
+        } else if (c.audio) {
+            audioCell = '<span class="status-on">● вкл</span>';
+        } else {
+            audioCell = '<span class="muted">○ выкл</span>';
+        }
+
+        let vendorCell = '<span class="muted">—</span>';
+        if (c.type === 'ip' && c.source) {
+            const v = detectVendorClient(c.source);
+            if (v) vendorCell = escapeHtml(v);
+        }
+
+        let recordCell;
+        const rmode = c.record_mode || (c.record ? 'always' : 'off');
+        if (rmode === 'off') {
+            recordCell = '<span class="muted">○ выкл</span>';
+        } else if (rmode === 'always') {
+            recordCell = '<span class="status-on" title="постоянная">● DVR</span>';
+        } else if (rmode === 'events') {
+            recordCell = '<span style="color:#f5b944" title="по событиям">● Соб.</span>';
+        } else {
+            recordCell = '<span class="muted">?</span>';
+        }
+
+        const ptzCell = (c.type === 'ip')
+            ? '<span class="muted" title="Проверяется в модалке">?</span>'
+            : '<span class="muted">—</span>';
+
+        tr.innerHTML = `
+            <td>${escapeHtml(c.id)}</td>
+            <td>${escapeHtml(c.name)}</td>
+            <td>${escapeHtml(c.type)}</td>
+            <td>${vendorCell}</td>
+            <td style="max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${escapeHtml(c.source)}</td>
+            <td>${idx}</td>
+            <td>${audioCell}</td>
+            <td>${recordCell}</td>
+            <td>${ptzCell}</td>
+            <td>${c.connected
+                ? '<span class="status-on">● онлайн</span>'
+                : '<span class="status-off">○ оффлайн</span>'}</td>
+            <td>
+                <button class="btn secondary" onclick="openCameraModal('${escapeHtml(c.id)}')">✎</button>
+                <button class="btn secondary" onclick="restartCamera('${escapeHtml(c.id)}')">↻</button>
+                <button class="btn danger" onclick="deleteCamera('${escapeHtml(c.id)}')">✕</button>
+            </td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+function detectVendorClient(url) {
+    if (!url) return null;
+    const u = url.toLowerCase();
+    if (u.includes('/streaming/channels/')) return 'Hikvision';
+    if (u.includes('/cam/realmonitor'))   return 'Dahua';
+    if (u.includes('/h264preview_'))      return 'Reolink';
+    if (u.includes('/axis-media/'))       return 'Axis';
+    return null;
+}
+
+
+// =====================================================================
+// ЛОКАЛЬНЫЕ УСТРОЙСТВА (DirectShow / V4L2)
+// =====================================================================
+let _localDevices = [];
+let _analogSignalDevices = [];
+
+async function checkAnalogSignals() {
+    const btn = document.getElementById('btn-check-analog-signal');
+    const status = document.getElementById('discover-local-status');
+    const results = document.getElementById('analog-signal-results');
+    btn.disabled = true;
+    status.textContent = 'проверяю аналоговые входы...';
+    try {
+        const r = await api('GET', '/api/devices/analog-signals');
+        _analogSignalDevices = r.devices || [];
+        const tbody = document.querySelector('#analog-signal-table tbody');
+        tbody.innerHTML = '';
+        if (_analogSignalDevices.length === 0) {
+            results.style.display = 'none';
+            status.textContent = 'аналоговые входы не найдены';
+            return;
+        }
+        let active = 0;
+        _analogSignalDevices.forEach((d, idx) => {
+            if (d.has_signal) active += 1;
+            const tr = document.createElement('tr');
+            const weak = d.has_signal &&
+                String(d.status || '').toLowerCase().includes('no hsync');
+            const signal = !d.has_signal
+                ? '<span style="color:#c46a35">нет сигнала</span>'
+                : (weak
+                    ? '<span style="color:#e0a030">кадр есть, нет hsync</span>'
+                    : '<span style="color:#35c46a;font-weight:600">есть сигнал</span>');
+            const action = d.has_signal
+                ? '<button class="btn" style="padding:4px 10px; font-size:0.85em" ' +
+                  'onclick="addAnalogSignalDevice(' + idx + ')">+ Добавить</button>'
+                : '<button class="btn" disabled style="padding:4px 10px; font-size:0.85em; opacity:0.5">—</button>';
+            tr.innerHTML =
+                '<td>' + escapeHtml(d.source || '') + '</td>' +
+                '<td>' + escapeHtml(d.name || '') + '</td>' +
+                '<td>' + escapeHtml(String(d.capture_index)) + '</td>' +
+                '<td>' + signal + '</td>' +
+                '<td>' + action + '</td>';
+            tbody.appendChild(tr);
+        });
+        results.style.display = 'block';
+        status.textContent = 'входов: ' + _analogSignalDevices.length +
+            ', с сигналом: ' + active;
+    } catch (e) {
+        status.textContent = 'ошибка: ' + e.message;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function addAnalogSignalDevice(idx) {
+    const d = _analogSignalDevices[idx];
+    if (!d) return;
+    _localDevices.push(d);
+    addLocalDevice(_localDevices.length - 1);
+}
+
+async function discoverLocalDevices() {
+    const btn = document.getElementById('btn-discover-local');
+    const status = document.getElementById('discover-local-status');
+    const results = document.getElementById('local-devices-results');
+    btn.disabled = true;
+    status.textContent = 'ищу устройства...';
+    try {
+        const r = await api('GET', '/api/devices/local');
+        _localDevices = r.devices || [];
+        const tbody = document.querySelector('#local-devices-table tbody');
+        tbody.innerHTML = '';
+        if (_localDevices.length === 0) {
+            results.style.display = 'none';
+            status.textContent = 'устройства не найдены';
+            return;
+        }
+        _localDevices.forEach((d, idx) => {
+            const tr = document.createElement('tr');
+            const transport = d.transport || 'dshow';
+            const source = d.source || (transport === 'dshow' ? d.name : '—');
+            tr.innerHTML =
+                '<td>' + escapeHtml(d.name) + '</td>' +
+                '<td>' + escapeHtml(transport) + '</td>' +
+                '<td>' + escapeHtml(String(d.capture_index)) + '</td>' +
+                '<td style="font-size:0.85em; color:#8b96a5">' + escapeHtml(source) + '</td>' +
+                '<td><button class="btn" style="padding:4px 10px; font-size:0.85em" ' +
+                    'onclick="addLocalDevice(' + idx + ')">+ Добавить</button></td>';
+            tbody.appendChild(tr);
+        });
+        results.style.display = 'block';
+        status.textContent = 'найдено: ' + _localDevices.length;
+    } catch (e) {
+        status.textContent = 'ошибка: ' + e.message;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function addLocalDevice(idx) {
+    const d = _localDevices[idx];
+    if (!d) return;
+
+    // 1. Открываем модалку новой камеры — она сбросит поля в дефолт
+    openCameraModal();
+
+    // 2. Предзаполняем из найденного устройства
+    document.getElementById('m-id').value = d.id_suggested || '';
+    document.getElementById('m-name').value = d.name || '';
+
+    const typeSel = document.getElementById('m-type');
+    typeSel.value = 'analog';
+    // dispatch change, чтобы сработал updateAudioRowVisibility()
+    typeSel.dispatchEvent(new Event('change'));
+
+    const source = d.source || d.name || '';
+    document.getElementById('m-source').value = source;
+
+    document.getElementById('m-capture-index').value =
+        (d.capture_index === null || d.capture_index === undefined)
+            ? '' : d.capture_index;
+
+    // транспорт — только для IP-камер; для аналоговых оставляем пустым
+    document.getElementById('m-transport').value = '';
+
+    showToast('Поля предзаполнены. Проверьте и нажмите «Сохранить».');
+}
+
+function updateAudioRowVisibility() {
+    const type = document.getElementById('m-type').value;
+    const row = document.getElementById('row-audio-enable');
+    row.style.display = (type === 'ip') ? 'grid' : 'none';
+    updateIpAutofillVisibility();
+}
+
+function updateIpAutofillVisibility() {
+    const type = document.getElementById('m-type').value;
+    const block = document.getElementById('m-ip-autofill');
+    block.style.display = (type === 'ip') ? 'block' : 'none';
+    if (type !== 'ip') {
+        const ptz = document.getElementById('m-ptz-section');
+        if (ptz) ptz.style.display = 'none';
+    }
+}
+
+// =====================================================================
+// АВТОЗАПОЛНЕНИЕ RTSP
+// =====================================================================
+async function loadCameraVendors() {
+    try {
+        cameraVendors = await api('GET', '/api/camera_templates/vendors');
+        const sel = document.getElementById('m-vendor');
+        sel.innerHTML = '<option value="">— выберите вендора —</option>';
+        cameraVendors.forEach(v => {
+            if (v.key === 'unknown') return;
+            const opt = document.createElement('option');
+            opt.value = v.key;
+            opt.textContent = v.label;
+            sel.appendChild(opt);
+        });
+    } catch (e) {
+        console.error('loadCameraVendors failed:', e);
+    }
+}
+
+function onVendorChange() {
+    const vendorKey = document.getElementById('m-vendor').value;
+    const selStream = document.getElementById('m-vendor-stream');
+    selStream.innerHTML = '';
+    if (!vendorKey || !cameraVendors) {
+        selStream.innerHTML = '<option value="">— сначала выберите вендора —</option>';
+        return;
+    }
+    const v = cameraVendors.find(x => x.key === vendorKey);
+    if (!v || !v.streams || v.streams.length === 0) {
+        selStream.innerHTML = '<option value="">— нет потоков —</option>';
+        return;
+    }
+    v.streams.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = s.label;
+        selStream.appendChild(opt);
+    });
+    if (v.default_port) {
+        document.getElementById('m-port').value = v.default_port;
+    }
+}
+
+async function autofillRtsp() {
+    const vendor = document.getElementById('m-vendor').value;
+    const host = document.getElementById('m-ip').value.trim();
+    const port = parseInt(document.getElementById('m-port').value) || 554;
+    const stream_id = document.getElementById('m-vendor-stream').value;
+    const user = document.getElementById('m-ip-user').value.trim();
+    const password = document.getElementById('m-ip-pass').value;
+
+    if (!vendor || !host || !stream_id) {
+        showToast('Заполните вендора, IP и поток', true);
+        return;
+    }
+    try {
+        const r = await api('POST', '/api/camera_templates/autofill', {
+            vendor, host, port, stream_id, user, password,
+        });
+        document.getElementById('m-source').value = r.url;
+        showToast('RTSP-URL сгенерирован');
+    } catch (e) {}
+}
+
+// =====================================================================
+// ЗАПИСЬ В АРХИВ — режим
+// =====================================================================
+function onRecordModeChange() {
+    let mode = document.getElementById('m-record-mode').value;
+    if (mode !== 'off' && window.archiveStorageAvailable === false) {
+        document.getElementById('m-record-mode').value = 'off';
+        mode = 'off';
+        showToast('Внешнее хранилище не подключено — запись недоступна', true);
+    }
+    const on = (mode !== 'off');
+
+    document.getElementById('row-archive-path').style.display = on ? 'grid' : 'none';
+    document.getElementById('archive-path-hint').style.display = on ? 'block' : 'none';
+
+    const isEvents = (mode === 'events');
+    document.getElementById('row-event-duration').style.display = isEvents ? 'grid' : 'none';
+    document.getElementById('row-event-pre').style.display = isEvents ? 'grid' : 'none';
+    document.getElementById('row-event-post').style.display = isEvents ? 'grid' : 'none';
+    document.getElementById('event-duration-hint').style.display = isEvents ? 'block' : 'none';
+    document.getElementById('row-event-topics').style.display = isEvents ? 'grid' : 'none';
+}
+
+// =====================================================================
+// MOTION DETECTION (OpenCV) — слайдер и видимость
+// =====================================================================
+function updateMdSliderLabel() {
+    const val = parseInt(document.getElementById('m-md-min-area').value) || 500;
+    const el = document.getElementById('m-md-min-area-label');
+    let level = '';
+    if (val <= 300) level = ' · высокая';
+    else if (val <= 1000) level = ' · средняя';
+    else if (val <= 2000) level = '';
+    else level = ' · низкая';
+    el.textContent = val + ' px' + level;
+}
+
+function updateMdVisibility() {
+    const enabled = document.getElementById('m-md-enabled').checked;
+    document.getElementById('row-md-min-area').style.display = enabled ? 'grid' : 'none';
+    document.getElementById('md-hint').style.display = enabled ? 'block' : 'none';
+}
+
+// =====================================================================
+// МОДАЛКА КАМЕРЫ
+// =====================================================================
+function openCameraModal(cameraId) {
+    document.getElementById('modal-title').textContent =
+        cameraId ? 'Редактирование камеры' : 'Новая камера';
+    document.getElementById('camera-modal').dataset.mode = cameraId ? 'edit' : 'add';
+
+    if (cameraId) {
+        const c = camerasList.find(x => x.id === cameraId);
+        document.getElementById('m-id').value = c.id;
+        document.getElementById('m-id').disabled = true;
+        document.getElementById('m-name').value = c.name;
+        document.getElementById('m-type').value = c.type;
+        document.getElementById('m-source').value = c.source;
+        document.getElementById('m-capture-index').value =
+            (c.capture_index === null || c.capture_index === undefined) ? '' : c.capture_index;
+        document.getElementById('m-transport').value = c.transport || '';
+        document.getElementById('m-fps').value = c.fps;
+        document.getElementById('m-width').value = c.width;
+        document.getElementById('m-height').value = c.height;
+        document.getElementById('m-floor').value = c.floor === undefined || c.floor === null ? 0 : c.floor;
+        document.getElementById('m-outdoor').checked = c.location === 'outdoor';
+        document.getElementById('m-audio').checked = !!c.audio;
+        document.getElementById('m-archive-path').value = c.archive_path || '';
+        document.getElementById('probe-audio-status').textContent =
+            (c.has_audio === null || c.has_audio === undefined)
+                ? '' : (c.has_audio ? '✓ звук найден' : '✗ звука нет');
+
+        const mode = c.record_mode || (c.record ? 'always' : 'off');
+        document.getElementById('m-record-mode').value = mode;
+        document.getElementById('m-event-duration').value =
+            c.event_record_duration || 30;
+        document.getElementById('m-event-pre').value =
+            (c.event_pre_seconds === undefined || c.event_pre_seconds === null)
+                ? 2 : c.event_pre_seconds;
+        document.getElementById('m-event-post').value =
+            (c.event_post_seconds === undefined || c.event_post_seconds === null)
+                ? 2 : c.event_post_seconds;
+
+        const topics = c.event_topics || ['motion', 'input', 'tamper'];
+        document.querySelectorAll('.m-event-topic').forEach(cb => {
+            cb.checked = topics.includes(cb.value);
+        });
+
+        // Motion detection (OpenCV)
+        document.getElementById('m-md-enabled').checked =
+            (c.motion_detection_enabled !== false);
+        document.getElementById('m-md-min-area').value =
+            c.motion_min_area || 500;
+    } else {
+        document.getElementById('m-id').value = '';
+        document.getElementById('m-id').disabled = false;
+        document.getElementById('m-name').value = '';
+        document.getElementById('m-type').value = 'ip';
+        document.getElementById('m-source').value = '';
+        document.getElementById('m-capture-index').value = '';
+        document.getElementById('m-transport').value = '';
+        document.getElementById('m-fps').value = 10;
+        document.getElementById('m-width').value = 640;
+        document.getElementById('m-height').value = 360;
+        document.getElementById('m-floor').value = 0;
+        document.getElementById('m-outdoor').checked = false;
+        document.getElementById('m-audio').checked = false;
+        document.getElementById('m-archive-path').value = '';
+        document.getElementById('probe-audio-status').textContent = '';
+        document.getElementById('m-vendor').value = '';
+        document.getElementById('m-ip').value = '';
+        document.getElementById('m-port').value = 554;
+        document.getElementById('m-ip-user').value = '';
+        document.getElementById('m-ip-pass').value = '';
+        document.getElementById('m-vendor-stream').innerHTML =
+            '<option value="">— сначала выберите вендора —</option>';
+        document.getElementById('m-record-mode').value = 'off';
+        document.getElementById('m-event-duration').value = 30;
+        document.getElementById('m-event-pre').value = 2;
+        document.getElementById('m-event-post').value = 2;
+        document.querySelectorAll('.m-event-topic').forEach(cb => {
+            cb.checked = (cb.value === 'motion');
+        });
+
+        // Motion detection (OpenCV) — дефолты для новой камеры
+        document.getElementById('m-md-enabled').checked = true;
+        document.getElementById('m-md-min-area').value = 500;
+    }
+    updateAudioRowVisibility();
+    onRecordModeChange();
+    updateMdSliderLabel();
+    updateMdVisibility();
+    loadPtzInfo(cameraId);
+    document.getElementById('camera-modal').style.display = 'flex';
+}
+
+function closeCameraModal() {
+    document.getElementById('camera-modal').style.display = 'none';
+}
+
+async function probeAudio() {
+    const mode = document.getElementById('camera-modal').dataset.mode;
+    if (mode !== 'edit') {
+        showToast('Сначала сохраните камеру', true);
+        return;
+    }
+    const id = document.getElementById('m-id').value.trim();
+    if (!id) return;
+
+    const btn = document.getElementById('btn-probe-audio');
+    const status = document.getElementById('probe-audio-status');
+    btn.disabled = true;
+    status.textContent = 'проверяю...';
+
+    try {
+        const r = await api('POST',
+            '/api/cameras/' + encodeURIComponent(id) + '/probe_audio');
+        if (r.has_audio) {
+            status.textContent = '✓ звук найден';
+            document.getElementById('m-audio').checked = true;
+            showToast('Звук найден в потоке камеры');
+        } else {
+            status.textContent = '✗ звука нет';
+            document.getElementById('m-audio').checked = false;
+            showToast('Звук в потоке не обнаружен');
+        }
+        await loadCameras();
+    } catch (e) {
+        status.textContent = 'ошибка';
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function saveCamera() {
+    const mode = document.getElementById('camera-modal').dataset.mode;
+    const ciRaw = document.getElementById('m-capture-index').value.trim();
+    const probeStatus = document.getElementById('probe-audio-status').textContent;
+    let hasAudio = null;
+    if (probeStatus.startsWith('✓')) hasAudio = true;
+    else if (probeStatus.startsWith('✗')) hasAudio = false;
+
+    const eventTopics = [];
+    document.querySelectorAll('.m-event-topic').forEach(cb => {
+        if (cb.checked) eventTopics.push(cb.value);
+    });
+
+    const recordMode = document.getElementById('m-record-mode').value;
+
+    const payload = {
+        id: document.getElementById('m-id').value.trim(),
+        name: document.getElementById('m-name').value.trim(),
+        type: document.getElementById('m-type').value,
+        source: document.getElementById('m-source').value.trim(),
+        capture_index: ciRaw === '' ? null : parseInt(ciRaw, 10),
+        transport: document.getElementById('m-transport').value || null,
+        fps: parseInt(document.getElementById('m-fps').value) || 10,
+        width: parseInt(document.getElementById('m-width').value) || 640,
+        height: parseInt(document.getElementById('m-height').value) || 360,
+        floor: parseInt(document.getElementById('m-floor').value) || 0,
+        location: document.getElementById('m-outdoor').checked ? 'outdoor' : 'indoor',
+        record: (recordMode !== 'off'),
+        record_mode: recordMode,
+        archive_path: document.getElementById('m-archive-path').value.trim(),
+        event_record_duration: parseInt(document.getElementById('m-event-duration').value) || 30,
+        event_pre_seconds: parseInt(document.getElementById('m-event-pre').value) || 0,
+        event_post_seconds: parseInt(document.getElementById('m-event-post').value) || 0,
+        event_topics: eventTopics,
+        has_audio: hasAudio,
+        audio: document.getElementById('m-audio').checked,
+        motion_detection_enabled:
+            document.getElementById('m-md-enabled').checked,
+        motion_min_area:
+            parseInt(document.getElementById('m-md-min-area').value) || 500,
+    };
+    try {
+        if (mode === 'edit') {
+            await api('PUT', '/api/cameras/' + encodeURIComponent(payload.id), payload);
+            showToast('Камера обновлена');
+        } else {
+            await api('POST', '/api/cameras', payload);
+            showToast('Камера добавлена');
+        }
+        closeCameraModal();
+        await loadCameras();
+        await loadStreamCameras();
+    } catch (e) {}
+}
+
+async function deleteCamera(id) {
+    if (!confirm('Удалить камеру ' + id + '? Все её потоки тоже будут удалены.')) return;
+    try {
+        await api('DELETE', '/api/cameras/' + encodeURIComponent(id));
+        showToast('Камера удалена');
+        await loadCameras();
+        await loadStreamCameras();
+        await loadStreams();
+    } catch (e) {}
+}
+
+async function restartCamera(id) {
+    try {
+        await api('POST', '/api/cameras/' + encodeURIComponent(id) + '/restart');
+        showToast('Камера перезапущена');
+        await loadCameras();
+    } catch (e) {}
+}
+
+// =====================================================================
+// PTZ
+// =====================================================================
+async function loadPtzInfo(cameraId) {
+    const section = document.getElementById('m-ptz-section');
+    const status = document.getElementById('m-ptz-status');
+    section.style.display = 'none';
+    _ptzProfileToken = null;
+
+    if (!cameraId) return;
+    const c = camerasList.find(x => x.id === cameraId);
+    if (!c || c.type !== 'ip') return;
+
+    status.textContent = 'проверяю...';
+    try {
+        const r = await api('GET',
+            '/api/cameras/' + encodeURIComponent(cameraId) + '/ptz/info');
+        if (!r.ok || !r.has_ptz) {
+            section.style.display = 'none';
+            return;
+        }
+        _ptzProfileToken = r.profile_token;
+        status.textContent = 'profile: ' + (r.profile_token || '—');
+        renderPtzPresets(r.presets || []);
+        section.style.display = 'block';
+        if (!_ptzBound) {
+            bindPtzButtons();
+            _ptzBound = true;
+        }
+    } catch (e) {
+        section.style.display = 'none';
+    }
+}
+
+function renderPtzPresets(presets) {
+    const box = document.getElementById('m-ptz-presets');
+    box.innerHTML = '';
+    if (!presets.length) {
+        box.innerHTML = '<div class="muted" style="font-size:0.85em; padding:4px;">нет пресетов</div>';
+        return;
+    }
+    presets.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'ptz-preset-row';
+        const safeToken = escapeHtml(p.token).replace(/'/g, "\\'");
+        row.innerHTML =
+            '<span class="name" title="' + escapeHtml(p.name) + '">' +
+                escapeHtml(p.name) + '</span>' +
+            '<button class="btn-mini" type="button" ' +
+                'onclick="ptzGotoPreset(\'' + safeToken + '\')" title="Перейти">▶</button>' +
+            '<button class="btn-mini danger" type="button" ' +
+                'onclick="ptzRemovePreset(\'' + safeToken + '\')" title="Удалить">✕</button>';
+        box.appendChild(row);
+    });
+}
+
+async function ptzMove(pan, tilt, zoom) {
+    const mode = document.getElementById('camera-modal').dataset.mode;
+    if (mode !== 'edit') return;
+    const id = document.getElementById('m-id').value.trim();
+    if (!id || !_ptzProfileToken) return;
+    try {
+        await api('POST',
+            '/api/cameras/' + encodeURIComponent(id) + '/ptz/move',
+            { pan, tilt, zoom, duration: 0.3, profile_token: _ptzProfileToken });
+    } catch (e) {}
+}
+
+async function ptzStop() {
+    const mode = document.getElementById('camera-modal').dataset.mode;
+    if (mode !== 'edit') return;
+    const id = document.getElementById('m-id').value.trim();
+    if (!id || !_ptzProfileToken) return;
+    try {
+        await api('POST',
+            '/api/cameras/' + encodeURIComponent(id) + '/ptz/stop',
+            { profile_token: _ptzProfileToken });
+    } catch (e) {}
+}
+
+async function ptzHome() {
+    const id = document.getElementById('m-id').value.trim();
+    if (!id || !_ptzProfileToken) return;
+    try {
+        await api('POST',
+            '/api/cameras/' + encodeURIComponent(id) + '/ptz/home',
+            { profile_token: _ptzProfileToken });
+        showToast('PTZ: исходное положение');
+    } catch (e) {}
+}
+
+async function ptzGotoPreset(token) {
+    const id = document.getElementById('m-id').value.trim();
+    if (!id || !_ptzProfileToken) return;
+    try {
+        await api('POST',
+            '/api/cameras/' + encodeURIComponent(id) + '/ptz/preset/goto',
+            { profile_token: _ptzProfileToken, preset_token: token });
+        showToast('PTZ: переход к пресету');
+    } catch (e) {}
+}
+
+async function ptzRemovePreset(token) {
+    if (!confirm('Удалить пресет?')) return;
+    const id = document.getElementById('m-id').value.trim();
+    if (!id || !_ptzProfileToken) return;
+    try {
+        await api('POST',
+            '/api/cameras/' + encodeURIComponent(id) + '/ptz/preset/remove',
+            { profile_token: _ptzProfileToken, preset_token: token });
+        showToast('Пресет удалён');
+        const r = await api('GET',
+            '/api/cameras/' + encodeURIComponent(id) + '/ptz/info');
+        if (r.has_ptz) renderPtzPresets(r.presets || []);
+    } catch (e) {}
+}
+
+async function ptzSavePreset() {
+    const id = document.getElementById('m-id').value.trim();
+    if (!id || !_ptzProfileToken) return;
+    const name = prompt('Название пресета:',
+        'Пресет ' + new Date().toLocaleTimeString('ru-RU'));
+    if (!name) return;
+    try {
+        const r = await api('POST',
+            '/api/cameras/' + encodeURIComponent(id) + '/ptz/preset/set',
+            { profile_token: _ptzProfileToken, name });
+        if (r.ok) {
+            showToast('Пресет сохранён');
+            const info = await api('GET',
+                '/api/cameras/' + encodeURIComponent(id) + '/ptz/info');
+            if (info.has_ptz) renderPtzPresets(info.presets || []);
+        } else {
+            showToast('Не удалось сохранить пресет', true);
+        }
+    } catch (e) {}
+}
+
+function bindPtzButtons() {
+    document.querySelectorAll('#m-ptz-section .ptz-btn').forEach(btn => {
+        if (btn.classList.contains('ptz-home')) {
+            btn.addEventListener('click', ptzHome);
+            return;
+        }
+        const pan = parseFloat(btn.dataset.pan || '0');
+        const tilt = parseFloat(btn.dataset.tilt || '0');
+        const zoom = parseFloat(btn.dataset.zoom || '0');
+        const start = (e) => { e.preventDefault(); ptzMove(pan, tilt, zoom); };
+        const stop = (e) => { e.preventDefault(); ptzStop(); };
+        btn.addEventListener('mousedown', start);
+        btn.addEventListener('mouseup', stop);
+        btn.addEventListener('mouseleave', stop);
+        btn.addEventListener('touchstart', start, { passive: false });
+        btn.addEventListener('touchend', stop, { passive: false });
+        btn.addEventListener('touchcancel', stop, { passive: false });
+    });
+}
+
+// =====================================================================
+// АРХИВ
+// =====================================================================
+const _archiveWizard = { mounts: [], estimate: null };
+
+function _fmtGb(v) {
+    return (Math.round(Number(v || 0) * 10) / 10).toLocaleString('ru-RU');
+}
+
+async function loadArchive() {
+    const c = await api('GET', '/api/archive/config');
+    const storage = c.storage || {};
+    window.archiveStorageAvailable = !!storage.available;
+
+    document.getElementById('arch-enabled').checked = !!c.enabled;
+    document.getElementById('arch-path').value = c.path || '';
+    document.getElementById('arch-segment').value = c.segment_minutes || 5;
+    document.getElementById('arch-size').value = c.max_size_gb || 50;
+    document.getElementById('arch-age').value = c.max_age_days || 30;
+    document.getElementById('arch-codec').value = c.codec || 'mp4v';
+    document.getElementById('arch-ext').value = c.extension || '.mp4';
+    _archiveWizard.mounts = c.mounts || [];
+
+    const statusEl = document.getElementById('arch-wizard-status');
+    const reasonEl = document.getElementById('arch-wizard-reason');
+    const depthEl = document.getElementById('arch-wizard-depth');
+    const estimateEl = document.getElementById('arch-wizard-estimate');
+
+    if (storage.available) {
+        statusEl.textContent = `подключён · свободно ${_fmtGb(storage.free_gb)} ГБ`;
+        statusEl.style.color = '#5fd38a';
+        reasonEl.textContent = storage.path || '';
+    } else {
+        statusEl.textContent = 'не настроен';
+        statusEl.style.color = '#f0a35e';
+        reasonEl.textContent = storage.reason || 'Нажмите «Настроить архив», чтобы выбрать носитель.';
+    }
+    depthEl.textContent = (c.max_age_days || 30) + ' дн.';
+
+    estimateEl.textContent = '';
+    if (c.path) {
+        try {
+            const e = await api('POST', '/api/archive/estimate', {
+                path: c.path, days: c.max_age_days || 30,
+            });
+            if (e.cameras_count > 0) {
+                estimateEl.textContent =
+                    `Камер: ${e.cameras_count} · требуется ~${_fmtGb(e.required_gb)} ГБ` +
+                    (e.path_exists ? ` · свободно ${_fmtGb(e.free_gb)} ГБ` : '');
+            } else {
+                estimateEl.textContent = 'Камеры не добавлены — оценка объёма появится после настройки камер.';
+            }
+        } catch (e) {}
+    }
+}
+
+function _renderArchiveEstimate(e) {
+    _archiveWizard.estimate = e;
+    const el = document.getElementById('aw-estimate');
+    if (!e || !e.cameras_count) {
+        el.innerHTML = '<span class="muted">Камеры не добавлены — оценка появится после настройки камер.</span>';
+        return;
+    }
+    const enough = e.path_exists ? (e.fits ? 'достаточно' : 'недостаточно') : 'путь не найден';
+    const color = e.path_exists && e.fits ? '#5fd38a' : '#f0a35e';
+    el.innerHTML =
+        `<b>Камер: ${e.cameras_count}</b> · суммарно ~${e.total_mbps} Мбит/с<br>` +
+        `Для ${e.days} дней нужно примерно <b>${_fmtGb(e.required_gb)} ГБ</b>` +
+        (e.path_exists ? ` · свободно ${_fmtGb(e.free_gb)} ГБ` : '') +
+        `<br><span style="color:${color}">${enough}</span>`;
+}
+
+async function openArchiveWizard() {
+    try {
+        const c = await api('GET', '/api/archive/config');
+        _archiveWizard.mounts = c.mounts || [];
+        const sel = document.getElementById('aw-mount');
+        sel.innerHTML = '<option value="">— выбрать вручную —</option>';
+        _archiveWizard.mounts.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m.path;
+            opt.textContent = `${m.path} — свободно ${_fmtGb(m.free_gb)} ГБ` +
+                (m.writable ? '' : ' (нет записи)');
+            sel.appendChild(opt);
+        });
+        document.getElementById('aw-path').value = c.path || '';
+        document.getElementById('aw-days').value = c.max_age_days || 30;
+        document.getElementById('aw-path-status').textContent = '';
+        document.getElementById('aw-estimate').innerHTML = '';
+        document.getElementById('archive-wizard-modal').style.display = 'flex';
+        await awRefreshEstimate();
+    } catch (e) {
+        showToast('Не удалось открыть мастер архива: ' + e.message, true);
+    }
+}
+
+function closeArchiveWizard() {
+    document.getElementById('archive-wizard-modal').style.display = 'none';
+}
+
+function awPickMount() {
+    const v = document.getElementById('aw-mount').value;
+    if (v) document.getElementById('aw-path').value = v;
+    awRefreshEstimate();
+}
+
+async function awCheckPath() {
+    const path = document.getElementById('aw-path').value.trim();
+    const status = document.getElementById('aw-path-status');
+    if (!path) {
+        status.textContent = 'укажите путь';
+        return;
+    }
+    try {
+        const e = await api('POST', '/api/archive/estimate', {
+            path, days: parseInt(document.getElementById('aw-days').value) || 30,
+        });
+        status.textContent = e.path_exists
+            ? `путь доступен · свободно ${_fmtGb(e.free_gb)} ГБ`
+            : 'путь не найден';
+        status.style.color = e.path_exists ? '#5fd38a' : '#f0a35e';
+        _renderArchiveEstimate(e);
+    } catch (e) {
+        status.textContent = 'ошибка: ' + e.message;
+    }
+}
+
+async function awRefreshEstimate() {
+    const path = document.getElementById('aw-path').value.trim();
+    const days = parseInt(document.getElementById('aw-days').value) || 30;
+    try {
+        const e = await api('POST', '/api/archive/estimate', { path, days });
+        _renderArchiveEstimate(e);
+    } catch (e) {}
+}
+
+async function awSave() {
+    const path = document.getElementById('aw-path').value.trim();
+    const days = parseInt(document.getElementById('aw-days').value) || 30;
+    if (!path) {
+        showToast('Укажите путь к внешнему носителю', true);
+        return;
+    }
+    const btn = document.getElementById('aw-save');
+    btn.disabled = true;
+    try {
+        const e = await api('POST', '/api/archive/estimate', { path, days });
+        if (!e.path_exists) {
+            showToast('Путь не найден. Подключите носитель и проверьте путь.', true);
+            return;
+        }
+        if (!e.fits && !confirm(
+            `На носителе свободно ${_fmtGb(e.free_gb)} ГБ, а для ${days} дней ` +
+            `нужно ~${_fmtGb(e.required_gb)} ГБ. Продолжить?`
+        )) return;
+
+        const r = await api('POST', '/api/archive/config', {
+            enabled: true,
+            path,
+            segment_minutes: parseInt(document.getElementById('arch-segment').value) || 5,
+            max_size_gb: Math.max(1, e.recommended_gb || 1),
+            max_age_days: days,
+            codec: document.getElementById('arch-codec').value || 'mp4v',
+            extension: document.getElementById('arch-ext').value.trim() || '.mp4',
+        });
+        if (!r.storage || !r.storage.available) {
+            showToast('Архив не включён: ' + ((r.storage || {}).reason || 'проверьте путь'), true);
+            return;
+        }
+        closeArchiveWizard();
+        await loadArchive();
+        showToast('Архив подключён и включён');
+    } catch (e) {
+        showToast('Не удалось сохранить архив: ' + e.message, true);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function saveArchive() {
+    const payload = {
+        enabled: document.getElementById('arch-enabled').checked,
+        path: document.getElementById('arch-path').value.trim(),
+        segment_minutes: parseInt(document.getElementById('arch-segment').value) || 5,
+        max_size_gb: parseFloat(document.getElementById('arch-size').value) || 50,
+        max_age_days: parseInt(document.getElementById('arch-age').value) || 30,
+        codec: document.getElementById('arch-codec').value,
+        extension: document.getElementById('arch-ext').value.trim() || '.mp4',
+    };
+    try {
+        const r = await api('POST', '/api/archive/config', payload);
+        const storage = r.storage || {};
+        window.archiveStorageAvailable = !!storage.available;
+        if (!storage.available) {
+            showToast(storage.reason || 'Внешнее хранилище не подключено — запись не активна', true);
+        } else {
+            showToast(r.restart_required ? 'Сохранено. Требуется перезапуск!' : 'Настройки архива сохранены');
+        }
+        await loadArchive();
+    } catch (e) {}
+}
+
+// =====================================================================
+// ТРАНСКОДИРОВАНИЕ
+// =====================================================================
+async function loadTranscodeCodecs() {
+    try {
+        const data = await api('GET', '/api/transcode/codecs');
+        transcodeCodecs = data;
+        const sel = document.getElementById('tc-codec');
+        sel.innerHTML = '';
+        (data.available || []).forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.name;
+            opt.textContent = c.label;
+            sel.appendChild(opt);
+        });
+        if (data.recommended) sel.value = data.recommended;
+        updateCodecNote();
+        renderPresetButtons(data.presets || []);
+        selectedPresetId = 'mobile';
+        applyPreset('mobile');
+    } catch (e) {
+        console.error('loadTranscodeCodecs failed:', e);
+    }
+}
+
+function updateCodecNote() {
+    const note = document.getElementById('tc-codec-note');
+    if (!transcodeCodecs) { note.textContent = ''; return; }
+    const sel = document.getElementById('tc-codec').value;
+    const found = (transcodeCodecs.available || []).find(c => c.name === sel);
+    if (found && found.type === 'gpu') {
+        note.textContent = '✓ аппаратное кодирование';
+        note.style.color = '#57d87a';
+    } else {
+        note.textContent = '⚠ нагрузка на CPU';
+        note.style.color = '#f5b944';
+    }
+    updateLoadEstimate();
+}
+
+function renderPresetButtons(presets) {
+    const container = document.getElementById('tc-presets');
+    container.innerHTML = '';
+    presets.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn secondary';
+        btn.dataset.presetId = p.id;
+        btn.textContent = p.label;
+        btn.style.padding = '6px 12px';
+        btn.style.fontSize = '0.85em';
+        btn.onclick = () => { selectedPresetId = p.id; applyPreset(p.id); };
+        container.appendChild(btn);
+    });
+}
+
+function applyPreset(presetId) {
+    if (!transcodeCodecs) return;
+    const preset = (transcodeCodecs.presets || []).find(p => p.id === presetId);
+    if (!preset) return;
+    document.getElementById('tc-bitrate').value = preset.bitrate || '';
+    document.getElementById('tc-scale').value = preset.scale || '';
+    document.getElementById('tc-fps').value = preset.fps || 25;
+    document.querySelectorAll('#tc-presets button').forEach(b => {
+        b.className = (b.dataset.presetId === presetId) ? 'btn' : 'btn secondary';
+    });
+    updateLoadEstimate();
+}
+
+function updateLoadEstimate() {
+    const scale = document.getElementById('tc-scale').value || '640:-2';
+    const fps = parseInt(document.getElementById('tc-fps').value) || 15;
+    const codec = document.getElementById('tc-codec').value;
+    let targetH = 360;
+    try {
+        const w = parseInt(scale.split(':')[0]);
+        if (!isNaN(w)) targetH = Math.round(w * 9 / 16);
+    } catch (e) {}
+    let cpuPct;
+    if (codec === 'libx264') {
+        cpuPct = Math.round(targetH * fps / 25 * 0.08);
+    } else {
+        cpuPct = 3;
+    }
+    cpuPct = Math.max(cpuPct, 1);
+    const el = document.getElementById('tc-load');
+    let color = '#57d87a';
+    let level = 'низкая';
+    if (cpuPct > 80) { color = '#f16a6a'; level = 'критическая'; }
+    else if (cpuPct > 40) { color = '#f5b944'; level = 'средняя'; }
+    else if (cpuPct > 15) { color = '#f5b944'; level = 'умеренная'; }
+    el.innerHTML =
+        `Оценка нагрузки: <span style="color:${color}">${level}</span> ` +
+        `(~${cpuPct}% одного ядра CPU) · ${targetH}p × ${fps} fps`;
+}
+
+function updateTranscodeBlock() {
+    const on = document.getElementById('stream-transcode').checked;
+    document.getElementById('transcode-block').style.display = on ? 'block' : 'none';
+    if (on) updateCodecNote();
+}
+
+// =====================================================================
+// ПОТОКИ RTSP
+// =====================================================================
+function streamsCountFor(cameraId) {
+    return allStreams.filter(s => s.camera_id === cameraId).length;
+}
+function streamsFor(cameraId) {
+    return allStreams.filter(s => s.camera_id === cameraId);
+}
+
+async function loadStreamCameras() {
+    const sel = document.getElementById('stream-camera');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">— выберите камеру —</option>';
+    camerasList.forEach(c => {
+        const count = streamsCountFor(c.id);
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        const suffix = count >= MAX_PER_CAMERA
+            ? ' (' + count + '/' + MAX_PER_CAMERA + ' — лимит)'
+            : ' (' + count + '/' + MAX_PER_CAMERA + ')';
+        opt.textContent = c.name + ' — ' + c.id + suffix;
+        sel.appendChild(opt);
+    });
+    if (current) sel.value = current;
+
+    const loadDiv = document.getElementById('streams-load-warning');
+    const totalStreams = allStreams.length;
+    if (totalStreams > 0) {
+        const transcoding = allStreams.filter(s => !s.copy).length;
+        loadDiv.textContent = 'Всего потоков: ' + totalStreams +
+            ' (транскодирующих: ' + transcoding + ').';
+    } else {
+        loadDiv.textContent = '';
+    }
+}
+
+async function loadStreams() {
+    const data = await api('GET', '/api/streams');
+    allStreams = data.streams || [];
+
+    const tbody = document.querySelector('#streams-table tbody');
+    tbody.innerHTML = '';
+    if (allStreams.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">Потоков пока нет.</td></tr>';
+        return;
+    }
+
+    allStreams.forEach(s => {
+        const tr = document.createElement('tr');
+        const runtime = s.runtime || {};
+        const ready = runtime.ready;
+        const readers = (runtime.readers || []).length;
+
+        let typeLabel;
+        if (s.copy) {
+            typeLabel = '<span class="status-on">copy</span>';
+        } else {
+            const parts = [];
+            if (s.codec) parts.push(s.codec);
+            if (s.scale) parts.push(s.scale);
+            if (s.bitrate) parts.push(s.bitrate);
+            if (s.fps) parts.push(s.fps + 'fps');
+            typeLabel = '<span class="status-off">' + escapeHtml(parts.join(' · ')) + '</span>';
+        }
+
+        const stateLabel = s.enabled
+            ? (ready ? '<span class="status-on">● готов' + (readers ? ' (' + readers + ')' : '') + '</span>' : '<span class="muted">○ ожидание</span>')
+            : '<span class="muted">○ выключен</span>';
+
+                const urls = s.urls || [];
+        const urlsHtml = urls.map(u =>
+            '<div style="display:flex; align-items:center; gap:8px; margin:2px 0">' +
+                '<code style="font-size:0.85em; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">' + escapeHtml(u.url) + '</code>' +
+                '<span class="muted" style="font-size:0.8em; white-space:nowrap">' + escapeHtml(u.label) + (u.requires_auth ? ' 🔒' : '') + '</span>' +
+                '<button class="btn secondary" style="padding:3px 8px; font-size:0.8em" onclick="copyText(\'' + escapeHtml(u.url) + '\')">📋</button>' +
+            '</div>'
+        ).join('');
+
+                        // Значок 🔒 рядом с ID, если задан read_password
+        // (has_read_password — маскированное поле из API, plaintext не отдаётся)
+        const lockIcon = s.has_read_password ? ' 🔒' : '';
+        // Значок [N IP] рядом с типом, если задан allowed_ips
+        const ipsArr = Array.isArray(s.allowed_ips) ? s.allowed_ips : [];
+        const ipsBadge = ipsArr.length
+            ? ' <span class="muted" style="font-size:0.8em">[' +
+              ipsArr.length + ' IP]</span>'
+            : '';
+
+        tr.innerHTML =
+            '<td><b>' + escapeHtml(s.id) + '</b>' + lockIcon + '</td>' +
+            '<td>' + escapeHtml(s.camera_name) + '</td>' +
+            '<td>' + (urlsHtml || '<span class="muted">—</span>') + '</td>' +
+            '<td>' + typeLabel + ipsBadge + '</td>' +
+            '<td>' + stateLabel + '</td>' +
+            '<td>' +
+                '<button class="btn secondary" title="Редактировать" onclick="editStream(\'' + escapeHtml(s.id) + '\')">✎</button> ' +
+                '<button class="btn secondary" onclick="toggleStream(\'' + escapeHtml(s.id) + '\')">' + (s.enabled ? '⏸' : '▶') + '</button> ' +
+                '<button class="btn danger" onclick="deleteStream(\'' + escapeHtml(s.id) + '\')">✕</button>' +
+            '</td>';
+        tbody.appendChild(tr);
+    });
+}
+
+function buildTranscodePayload() {
+    return {
+        codec: document.getElementById('tc-codec').value,
+        bitrate: document.getElementById('tc-bitrate').value.trim() || '600k',
+        scale: document.getElementById('tc-scale').value.trim() || '640:-2',
+        fps: parseInt(document.getElementById('tc-fps').value) || 15,
+    };
+}
+
+async function createStream() {
+    const cameraId = document.getElementById('stream-camera').value;
+    if (!cameraId) { showToast('Выберите камеру', true); return; }
+    const transcode = document.getElementById('stream-transcode').checked;
+    const transcodePayload = transcode ? buildTranscodePayload() : null;
+
+    const existing = streamsFor(cameraId);
+    if (existing.length >= MAX_PER_CAMERA) {
+        const cam = camerasList.find(c => c.id === cameraId) || { name: cameraId };
+        showLimitModal(cameraId, cam.name, existing, transcode, transcodePayload);
+        return;
+    }
+    const payload = { camera_id: cameraId, transcode: transcode };
+    if (transcodePayload) Object.assign(payload, transcodePayload);
+        try {
+        const r = await api('POST', '/api/streams', payload);
+        await loadStreams();
+        await loadStreamCameras();
+        if (r.generated_password) {
+            openStreamCreatedModal(
+                r.stream.id, r.stream.path, r.generated_password,
+                r.generated_urls
+            );
+        } else {
+            showToast('Поток создан: ' + r.stream.path);
+        }
+    } catch (e) {}
+}
+
+async function deleteStream(id) {
+    if (!confirm('Удалить поток ' + id + '?')) return;
+    try {
+        await api('DELETE', '/api/streams/' + encodeURIComponent(id));
+        showToast('Поток удалён');
+        await loadStreams();
+        await loadStreamCameras();
+    } catch (e) {}
+}
+
+async function toggleStream(id) {
+    try {
+        const r = await api('POST', '/api/streams/' + encodeURIComponent(id) + '/toggle');
+        showToast(r.enabled ? 'Поток включён' : 'Поток выключен');
+        await loadStreams();
+    } catch (e) {}
+}
+
+// =====================================================================
+// РЕДАКТИРОВАНИЕ ПОТОКА (PATCH /api/streams/<id>)
+// =====================================================================
+let _editingStream = null;
+
+function editStream(streamId) {
+    const s = allStreams.find(x => x.id === streamId);
+    if (!s) {
+        showToast('Поток не найден', true);
+        return;
+    }
+    _editingStream = s;
+    document.getElementById('esm-stream-id').textContent = streamId;
+    document.getElementById('esm-path').value = s.path || '';
+    const ips = Array.isArray(s.allowed_ips) ? s.allowed_ips : [];
+    document.getElementById('esm-allowed-ips').value = ips.join(', ');
+        // Пароль никогда не показываем — только placeholder
+    document.getElementById('esm-read-password').value = '';
+    document.getElementById('esm-read-password').placeholder =
+        s.has_read_password ? 'Задан — пусто = не менять' : 'Пусто = не задан';
+    document.getElementById('esm-error').style.display = 'none';
+    document.getElementById('esm-error').textContent = '';
+    document.getElementById('esm-save-btn').disabled = false;
+    document.getElementById('edit-stream-modal').style.display = 'block';
+}
+
+function closeEditStreamModal() {
+    document.getElementById('edit-stream-modal').style.display = 'none';
+    _editingStream = null;
+}
+
+async function saveEditStream() {
+    if (!_editingStream) return;
+    const s = _editingStream;
+
+    const newPath = document.getElementById('esm-path').value.trim();
+    const ipsRaw = document.getElementById('esm-allowed-ips').value;
+    const newPassword = document.getElementById('esm-read-password').value;
+
+    const oldIps = Array.isArray(s.allowed_ips) ? s.allowed_ips : [];
+    const newIps = ipsRaw
+        .split(',')
+        .map(x => x.trim())
+        .filter(Boolean);
+
+    const payload = {};
+
+    if (newPath && newPath !== s.path) {
+        payload.path = newPath;
+    }
+
+    // Сравниваем массивы как строки (порядок важен)
+    const oldIpsStr = oldIps.join(',');
+    const newIpsStr = newIps.join(',');
+    if (oldIpsStr !== newIpsStr) {
+        payload.allowed_ips = newIps;
+    }
+
+    // Пустая строка = не менять (по ТЗ)
+    if (newPassword !== '') {
+        payload.read_password = newPassword;
+    }
+
+    if (Object.keys(payload).length === 0) {
+        showToast('Нет изменений', true);
+        return;
+    }
+
+    const btn = document.getElementById('esm-save-btn');
+    const errBox = document.getElementById('esm-error');
+    btn.disabled = true;
+    errBox.style.display = 'none';
+    errBox.textContent = '';
+
+    try {
+        await api('PATCH',
+            '/api/streams/' + encodeURIComponent(s.id),
+            payload);
+        showToast('Поток обновлён');
+        closeEditStreamModal();
+        await loadStreams();
+    } catch (e) {
+        errBox.textContent = e.message || 'Ошибка сохранения';
+        errBox.style.display = 'block';
+        btn.disabled = false;
+    }
+}
+
+let _limitContext = null;
+
+function showLimitModal(cameraId, cameraName, streams, transcode, transcodePayload) {
+    _limitContext = { cameraId, transcode, transcodePayload };
+    document.getElementById('limit-camera-name').textContent = cameraName;
+    const list = document.getElementById('limit-streams-list');
+    list.innerHTML = '';
+    streams.forEach(s => {
+        const row = document.createElement('div');
+        row.style.cssText = 'background:#14161a; padding:12px; margin:8px 0; border-radius:6px; border:1px solid #2a2f37; display:flex; justify-content:space-between; align-items:center; gap:12px;';
+        row.innerHTML =
+            '<div style="min-width:0; flex:1">' +
+                '<div><b>' + escapeHtml(s.id) + '</b></div>' +
+                '<div class="muted" style="font-size:0.85em">' + escapeHtml(s.path) + '</div>' +
+            '</div>' +
+            '<button class="btn danger" onclick="replaceStream(\'' + escapeHtml(s.id) + '\')">Заменить</button>';
+        list.appendChild(row);
+    });
+    document.getElementById('limit-modal').style.display = 'block';
+}
+
+function closeLimitModal() {
+    document.getElementById('limit-modal').style.display = 'none';
+    _limitContext = null;
+}
+
+async function replaceStream(removeStreamId) {
+    if (!_limitContext) return;
+    const { cameraId, transcode, transcodePayload } = _limitContext;
+    if (!confirm('Заменить поток ' + removeStreamId + '?')) return;
+    try {
+        await api('DELETE', '/api/streams/' + encodeURIComponent(removeStreamId));
+        await new Promise(r => setTimeout(r, 300));
+        const payload = { camera_id: cameraId, transcode: transcode };
+        if (transcode && transcodePayload) Object.assign(payload, transcodePayload);
+                const r = await api('POST', '/api/streams', payload);
+        closeLimitModal();
+        await loadStreams();
+        await loadStreamCameras();
+        if (r.generated_password) {
+            openStreamCreatedModal(
+                r.stream.id, r.stream.path, r.generated_password,
+                r.generated_urls
+            );
+        } else {
+            showToast('Поток заменён: ' + r.stream.path);
+        }
+    } catch (e) {}
+}
+// =====================================================================
+// МОДАЛКА «ПОТОК СОЗДАН» — показ сгенерированного пароля (1 раз)
+// =====================================================================
+function openStreamCreatedModal(streamId, streamPath, password, urls) {
+    document.getElementById('scm-stream-id').textContent = streamId;
+    document.getElementById('scm-stream-path').textContent = streamPath;
+    document.getElementById('scm-password').value = password;
+
+    // Готовые RTSP-URL с паролем (Вариант C — показываются в модалке)
+    const urlsBlock = document.getElementById('scm-urls-block');
+    const urlsList = document.getElementById('scm-urls-list');
+    urlsList.innerHTML = '';
+    if (Array.isArray(urls) && urls.length > 0) {
+        urls.forEach(u => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex; align-items:center; gap:8px; margin:4px 0';
+            const safeUrl = escapeHtml(u.url);
+            const safeLabel = escapeHtml(u.label || '');
+            row.innerHTML =
+                '<code style="flex:1; font-size:0.82em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">' +
+                    safeUrl + '</code>' +
+                '<span class="muted" style="font-size:0.78em; white-space:nowrap">' +
+                    safeLabel + '</span>' +
+                '<button class="btn secondary" style="padding:3px 8px; font-size:0.8em" ' +
+                    'onclick="copyText(\'' + safeUrl + '\')">📋</button>';
+            urlsList.appendChild(row);
+        });
+        urlsBlock.style.display = 'block';
+    } else {
+        urlsBlock.style.display = 'none';
+    }
+
+    document.getElementById('stream-created-modal').style.display = 'block';
+}
+
+function closeStreamCreatedModal() {
+    // Очищаем пароль и URL — чтобы не остались в DOM после закрытия
+    document.getElementById('scm-password').value = '';
+    document.getElementById('scm-urls-list').innerHTML = '';
+    document.getElementById('scm-urls-block').style.display = 'none';
+    document.getElementById('stream-created-modal').style.display = 'none';
+}
+
+async function copyStreamPassword() {
+    const inp = document.getElementById('scm-password');
+    if (!inp.value) return;
+    try {
+        await navigator.clipboard.writeText(inp.value);
+        showToast('Пароль скопирован');
+    } catch (e) {
+        inp.select();
+        try {
+            document.execCommand('copy');
+            showToast('Пароль скопирован');
+        } catch (err) {
+            showToast('Не удалось скопировать', true);
+        }
+    }
+}
+
+// =====================================================================
+// ДИАГНОСТИКА
+// =====================================================================
+function downloadDiagnostics() {
+    showToast('Готовлю отчёт, подождите...');
+    window.location.href = '/api/diagnostics/download';
+}
+
+// Значок источника устройства (ONVIF / SADP / оба)
+function renderDiscoverySourceBadge(source) {
+    const s = (source || '').toLowerCase();
+    if (!s) return '<span class="muted">—</span>';
+    const labels = {
+        onvif: ['#1e3a5f', '#8ec5ff', 'ONVIF'],
+        sadp: ['#4a2a2a', '#ff8e8e', 'SADP'],
+        ssdp: ['#263a4a', '#9bd7ff', 'SSDP'],
+        dahua: ['#3a3020', '#ffd28a', 'Dahua'],
+        isapi: ['#2f2440', '#d7b8ff', 'ISAPI'],
+    };
+    return s.split('+').filter(Boolean).map(part => {
+        const item = labels[part] || ['#2a3440', '#c9d3dd', part.toUpperCase()];
+        return '<span style="background:' + item[0] + '; color:' + item[1] + '; ' +
+               'padding:2px 6px; border-radius:3px; font-size:0.75em; margin-right:3px">' +
+               item[2] + '</span>';
+    }).join('');
+}
+
+async function onvifDiscover() {
+    const btn = document.getElementById('btn-onvif-discover');
+    const status = document.getElementById('onvif-status');
+    btn.disabled = true;
+    const methods = [];
+    if (document.getElementById('disc-ssdp')?.checked) methods.push('ssdp');
+    if (document.getElementById('disc-dahua')?.checked) methods.push('dahua');
+    if (document.getElementById('disc-isapi')?.checked) methods.push('isapi');
+    status.textContent = 'сканирую сеть (ONVIF + SADP' +
+        (methods.length ? ' + ' + methods.join(' + ') : '') + ', до 5 сек)...';
+    try {
+        const r = await api('POST', '/api/onvif/discover', { timeout: 4, methods });
+        _onvifDevices = r.devices || [];
+        const resultsDiv = document.getElementById('onvif-results');
+        const tbody = document.querySelector('#onvif-table tbody');
+        tbody.innerHTML = '';
+
+        if (_onvifDevices.length === 0) {
+            const bs = r.by_source || {};
+            status.textContent = 'не найдено ни одной камеры ' +
+                '(ONVIF: ' + (bs.onvif || 0) + ', SADP: ' + (bs.sadp || 0) + ')';
+            resultsDiv.style.display = 'none';
+            return;
+        }
+
+        _onvifDevices.forEach(d => {
+            const tr = document.createElement('tr');
+
+            // Имя / модель: из ONVIF (scopes) или SADP (model)
+            const nameModel = [
+                d.name ? escapeHtml(d.name) : '',
+                d.hardware ? escapeHtml(d.hardware) : '',
+                d.model && d.model !== d.name ? escapeHtml(d.model) : '',
+            ].filter(Boolean).join(' / ') || '<span class="muted">—</span>';
+
+            // MAC / S/N
+            const macSn = [
+                d.mac ? 'MAC: ' + escapeHtml(d.mac) : '',
+                d.serial ? 'S/N: ' + escapeHtml(d.serial) : '',
+            ].filter(Boolean).join('<br>') || '<span class="muted">—</span>';
+
+            // Endpoint (для SADP-only — best guess)
+            const epDisplay = d.endpoint
+                ? escapeHtml(d.endpoint)
+                : '<span class="muted">—</span>';
+
+            // Кнопка "Подключить" — только если есть endpoint
+            const connectBtn = d.endpoint
+                ? '<button class="btn" style="padding:4px 10px; font-size:0.85em" ' +
+                  'onclick="openOnvifModal(\'' + escapeHtml(d.endpoint) + '\')">Подключить</button>'
+                : '<span class="muted">—</span>';
+
+            tr.innerHTML =
+                '<td><b>' + escapeHtml(d.ip) + '</b></td>' +
+                '<td>' + renderDiscoverySourceBadge(d.source) + '</td>' +
+                '<td>' + nameModel + '</td>' +
+                '<td style="font-size:0.8em; color:#8b96a5">' + macSn + '</td>' +
+                '<td style="font-size:0.85em; color:#8b96a5">' + epDisplay + '</td>' +
+                '<td>' + connectBtn + '</td>';
+            tbody.appendChild(tr);
+        });
+
+        resultsDiv.style.display = 'block';
+
+        const bs = r.by_source || {};
+        const parts = [];
+        if (bs.onvif) parts.push('ONVIF: ' + bs.onvif);
+        if (bs.sadp) parts.push('SADP: ' + bs.sadp);
+        if (bs.ssdp) parts.push('SSDP: ' + bs.ssdp);
+        if (bs.dahua) parts.push('Dahua: ' + bs.dahua);
+        if (bs.isapi) parts.push('ISAPI: ' + bs.isapi);
+        if (bs.both) parts.push('оба: ' + bs.both);
+        status.textContent = 'найдено: ' + _onvifDevices.length +
+            (parts.length ? ' (' + parts.join(', ') + ')' : '');
+    } catch (e) {
+        status.textContent = 'ошибка: ' + e.message;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function openOnvifModalManual() {
+    const ep = document.getElementById('onvif-manual-ep').value.trim();
+    if (!ep) { showToast('Введите endpoint камеры', true); return; }
+    let endpoint = ep;
+    if (!endpoint.startsWith('http://') && !endpoint.startsWith('https://')) {
+        endpoint = 'http://' + endpoint;
+    }
+    if (!endpoint.includes('/onvif/')) {
+        if (!endpoint.endsWith('/')) endpoint += '/';
+        endpoint += 'onvif/device_service';
+    }
+    openOnvifModal(endpoint);
+}
+
+function openOnvifModal(endpoint) {
+    _onvifCurrentDevice = endpoint;
+    document.getElementById('onvif-ep').value = endpoint;
+    document.getElementById('onvif-user').value = '';
+    document.getElementById('onvif-pass').value = '';
+    document.getElementById('onvif-probe-status').textContent = '';
+    document.getElementById('onvif-probe-result').style.display = 'none';
+    document.querySelector('#onvif-device-info').innerHTML = '';
+    document.querySelector('#onvif-profiles tbody').innerHTML = '';
+    document.getElementById('onvif-modal').style.display = 'block';
+}
+
+function closeOnvifModal() {
+    document.getElementById('onvif-modal').style.display = 'none';
+    _onvifCurrentDevice = null;
+}
+
+async function onvifProbe() {
+    if (!_onvifCurrentDevice) return;
+    const btn = document.getElementById('btn-onvif-probe');
+    const status = document.getElementById('onvif-probe-status');
+    const user = document.getElementById('onvif-user').value.trim();
+    const pass = document.getElementById('onvif-pass').value;
+    btn.disabled = true;
+    status.textContent = 'подключаюсь...';
+    try {
+        const r = await api('POST', '/api/onvif/probe', {
+            endpoint: _onvifCurrentDevice,
+            username: user,
+            password: pass,
+        });
+        const infoTable = document.getElementById('onvif-device-info');
+        const info = r.device_info || {};
+        infoTable.innerHTML = '';
+        const infoRows = [
+            ['Производитель', info.manufacturer],
+            ['Модель', info.model],
+            ['Прошивка', info.firmware],
+            ['Серийный номер', info.serial],
+            ['Hardware ID', info.hardware],
+        ];
+        infoRows.forEach(([k, v]) => {
+            if (v) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = '<td style="color:#8b96a5; width:40%">' + k +
+                               '</td><td>' + escapeHtml(v) + '</td>';
+                infoTable.appendChild(tr);
+            }
+        });
+        const tbody = document.querySelector('#onvif-profiles tbody');
+        tbody.innerHTML = '';
+        (r.profiles || []).forEach(p => {
+            const tr = document.createElement('tr');
+            const url = p.rtsp_url || '';
+            const safeUrl = escapeHtml(url).replace(/'/g, "\\'");
+            const safeName = escapeHtml(p.name || p.token).replace(/'/g, "\\'");
+            tr.innerHTML =
+                '<td>' + escapeHtml(p.name || p.token) + '</td>' +
+                '<td style="font-size:0.85em; word-break:break-all">' +
+                    (url ? escapeHtml(url) : '<span class="muted">—</span>') + '</td>' +
+                '<td>' + (url
+                    ? '<button class="btn" style="padding:4px 10px; font-size:0.85em" ' +
+                      'onclick="addOnvifCamera(\'' + safeUrl + '\', \'' + safeName + '\')">+ Добавить</button>'
+                    : '') + '</td>';
+            tbody.appendChild(tr);
+        });
+        document.getElementById('onvif-probe-result').style.display = 'block';
+        status.textContent = 'успешно, профилей: ' + (r.profiles || []).length;
+    } catch (e) {
+        status.textContent = 'ошибка: ' + e.message;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function addOnvifCamera(rtspUrl, profileName) {
+    const suggestedId = 'onvif_' + Math.random().toString(36).slice(2, 7);
+    const id = prompt('ID камеры (латиница, цифры, _, -):', suggestedId);
+    if (!id) return;
+    const name = prompt('Название камеры:', 'ONVIF ' + profileName);
+    if (!name) return;
+    try {
+        const r = await api('POST', '/api/onvif/add_camera', {
+            id: id.trim(),
+            name: name.trim(),
+            rtsp_url: rtspUrl,
+            fps: 25, width: 1280, height: 720, record: false,
+        });
+        showToast('Камера добавлена: ' + r.camera.id);
+        closeOnvifModal();
+        await loadCameras();
+        await loadStreamCameras();
+    } catch (e) {}
+}
+
+// =====================================================================
+// БЕЗОПАСНОСТЬ
+// =====================================================================
+function renderUserRow(u) {
+    u = u || { username: '', password: '', role: 'viewer' };
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+        '<td><input type="text" class="u-username" value="' + escapeHtml(u.username) + '" style="width:100%"></td>' +
+        '<td><input type="text" class="u-password" value="' + escapeHtml(u.password) + '" style="width:100%"></td>' +
+        '<td><select class="u-role">' +
+            '<option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>admin</option>' +
+            '<option value="viewer"' + (u.role === 'viewer' ? ' selected' : '') + '>viewer</option>' +
+        '</select></td>' +
+        '<td>' +
+            '<button class="btn secondary" type="button" onclick="generateUserPassword(this)" title="Сгенерировать пароль">🎲</button> ' +
+            '<button class="btn danger" type="button" onclick="this.closest(\'tr\').remove()">✕</button>' +
+        '</td>';
+    return tr;
+}
+
+function addUserRow() {
+    document.querySelector('#users-table tbody').appendChild(renderUserRow());
+}
+
+function collectUsers() {
+    const rows = document.querySelectorAll('#users-table tbody tr');
+    const users = [];
+    for (const tr of rows) {
+        users.push({
+            username: tr.querySelector('.u-username').value.trim(),
+            password: tr.querySelector('.u-password').value,
+            role: tr.querySelector('.u-role').value,
+        });
+    }
+    return users;
+}
+
+async function loadSecurity() {
+    const data = await api('GET', '/api/security/config');
+    const tbody = document.querySelector('#users-table tbody');
+    tbody.innerHTML = '';
+    (data.users || []).forEach(u => tbody.appendChild(renderUserRow(u)));
+    document.getElementById('api-token').value = data.api_token || '';
+}
+
+async function generateUserPassword(btn) {
+    try {
+        const r = await api('POST', '/api/security/generate_password');
+        const tr = btn.closest('tr');
+        tr.querySelector('.u-password').value = r.password;
+        showToast('Пароль сгенерирован');
+    } catch (e) {}
+}
+
+async function generateToken() {
+    try {
+        const r = await api('POST', '/api/security/generate_token');
+        document.getElementById('api-token').value = r.token;
+        showToast('Токен сгенерирован');
+    } catch (e) {}
+}
+
+async function saveSecurity() {
+    const payload = {
+        users: collectUsers(),
+        api_token: document.getElementById('api-token').value.trim(),
+    };
+    try {
+        const r = await api('POST', '/api/security/config', payload);
+        showToast(r.warning || 'Настройки безопасности сохранены', !!r.warning);
+        await loadSecurity();
+    } catch (e) {}
+}
+
+// =====================================================================
+// Инициализация
+// =====================================================================
+document.getElementById('m-type').addEventListener('change', updateAudioRowVisibility);
+
+(async function init() {
+    const steps = [
+        ['loadCameras', loadCameras],
+        ['loadArchive', loadArchive],
+        ['loadCameraVendors', loadCameraVendors],
+        ['loadTranscodeCodecs', loadTranscodeCodecs],
+        ['loadStreams', loadStreams],
+        ['loadStreamCameras', loadStreamCameras],
+    ];
+    for (const [name, fn] of steps) {
+        try {
+            await fn();
+            console.log('[init] OK:', name);
+        } catch (e) {
+            console.error('[init] FAILED:', name, e);
+            showToast('Ошибка загрузки: ' + name, true);
+        }
+    }
+    if (document.getElementById('users-table')) {
+        try {
+            await loadSecurity();
+            console.log('[init] OK: loadSecurity');
+        } catch (e) {
+            console.error('[init] FAILED: loadSecurity', e);
+        }
+    }
+})();
+</script>
+
+{% endblock %}

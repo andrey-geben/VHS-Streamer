@@ -1880,6 +1880,57 @@ def integration_snapshot(camera_id):
 
 
 
+
+def _build_sso_link():
+    try:
+        import yaml
+
+        from flask import session as _session
+
+        from helper import app_dir
+
+        try:
+            cfg = yaml.safe_load(open(str(app_dir() / "config.yaml"), encoding="utf-8")) or {}
+        except Exception:
+            cfg = app.config.get("APP_CONFIG") or {}
+        sec = cfg.get("security") or {}
+        base = str(sec.get("url") or "").rstrip("/")
+        secret = str(sec.get("sso_secret") or "")
+        if not (base and secret):
+            return ""
+        user = auth_mod.get_current_user() or _session.get("user")
+        if not user:
+            return ""
+        username = user.get("username") or username_default()
+        role = user.get("role") or "admin"
+        token = auth_mod.vhs_sso.make_token(secret, username, role)
+        return base + "/sso?token=" + token if token else ""
+    except Exception:
+        return ""
+
+
+def username_default():
+    for key in ("username", "user", "login"):
+        value = _session_value(key)
+        if value:
+            return value
+    return "admin"
+
+
+def _session_value(key):
+    try:
+        from flask import session as _session
+
+        value = _session.get(key)
+        if isinstance(value, dict):
+            return value.get("username")
+        return value
+    except Exception:
+        return None
+
+
+app.jinja_env.globals["sso_link"] = _build_sso_link
+
 if __name__ == "__main__":
     # ---- MJPEG-дублирование ----
     duplicator = None

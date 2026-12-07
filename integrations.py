@@ -17,6 +17,23 @@ from preview import raw_path_name
 def _integration_key_ok() -> bool:
     import hmac
 
+    import yaml
+
+    from helper import app_dir
+
+    try:
+        config = yaml.safe_load(open(str(app_dir() / "config.yaml"), encoding="utf-8")) or {}
+    except Exception:
+        config = {}
+    keys = [
+        str((config.get("integration") or {}).get("api_key") or "").strip(),
+        str((config.get("security") or {}).get("api_token") or "").strip(),
+    ]
+    supplied = (
+        request.headers.get("X-VHS-Key") or request.headers.get("X-API-Token") or ""
+    ).strip()
+    return any(bool(k) and hmac.compare_digest(k.encode("utf-8"), supplied.encode("utf-8")) for k in keys)
+
     expected = str(
         ((current_app.config.get("APP_CONFIG") or {}).get("integration") or {}).get("api_key") or ""
     ).strip()

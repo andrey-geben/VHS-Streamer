@@ -229,3 +229,12 @@ def api_network_fallback():
     code, out, err = _run(["sudo", "-n", HELPER, "fallback", "on" if enabled else "off"], timeout=20)
     return jsonify({"ok": code == 0, "message": (out or err)[-500:],
                     "enabled": _fallback_enabled()}), (200 if code == 0 else 500)
+
+@network_bp.post("/api/system/network/confirm")
+@auth_mod.admin_required
+def api_network_confirm():
+    """Подтвердить настройки: отменяет автоматический откат через 3 минуты."""
+    if not shutil.which(HELPER):
+        return jsonify({"ok": False, "error": "хелпер не установлен"}), 503
+    code, out, err = _run(["sudo", "-n", HELPER, "confirm"], timeout=15)
+    return jsonify({"ok": code == 0, "message": (out or err)[-300:]}), (200 if code == 0 else 500)

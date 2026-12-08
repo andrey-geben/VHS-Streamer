@@ -57,6 +57,7 @@
       </label>
       <div style="grid-column:1/-1">
         <button type="submit" class="primary">Применить</button>
+        <button type="button" id="net-confirm" style="display:none">Подтвердить настройки</button>
         <span class="muted" id="net-status" style="margin-left:10px;font-size:12px"></span>
       </div>
     </form>
@@ -117,6 +118,13 @@
     }
   });
 
+  $("net-confirm").addEventListener("click", async () => {
+    const r = await fetch("/api/system/network/confirm", {method: "POST", credentials: "same-origin"});
+    const data = await r.json();
+    $("net-confirm").style.display = "none";
+    setStatus(data.ok ? "Настройки подтверждены" : ("Ошибка: " + (data.error || data.message)), !data.ok);
+  });
+
   $("net-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     setStatus("Применяю…", false);
@@ -135,6 +143,10 @@
       });
       const data = await r.json();
       setStatus(data.ok ? (data.message || "применено") : ("Ошибка: " + (data.error || data.message)), !data.ok);
+      if (data.ok) {
+        $("net-confirm").style.display = "inline-block";
+        setStatus("Настройки применены. Подтвердите в течение 3 минут, иначе будет автоматический откат.", false);
+      }
       await load();
     } catch (error) {
       setStatus("Ошибка: " + error.message, true);

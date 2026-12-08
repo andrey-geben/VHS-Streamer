@@ -19,5 +19,19 @@ body{margin:0;background:#11161d;color:#e7edf4;font-family:Segoe UI,Arial,sans-s
           <code>/api/integration/streams</code>. Подробнее —
           <a href="/help#integration">справка → Связка VHS</a>.
         </div>
+<div class="card" style="margin-top:16px">
+  <h2>Сервис</h2>
+  <p class="muted">Перезапуск VHS-Streamer. На Jetson сервис поднимется автоматически (systemd).</p>
+  <button type="button" id="restart-service" style="padding:8px 14px;border-radius:6px;border:1px solid #2a3a4a;background:#1d6f8b;color:#fff;cursor:pointer">Перезапустить сервис</button>
+  <span class="muted" id="restart-status" style="margin-left:10px;font-size:12px"></span>
+</div>
+<script>
+document.getElementById('restart-service').addEventListener('click', async () => {
+  if (!confirm('Перезапустить VHS-Streamer?')) return;
+  document.getElementById('restart-status').textContent = 'Перезапуск…';
+  try { await fetch('/api/system/restart', {method: 'POST', credentials: 'same-origin'}); } catch (error) {}
+  setTimeout(() => window.location.reload(), 7000);
+});
+</script>
 </main></body></html>
 

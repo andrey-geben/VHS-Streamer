@@ -425,7 +425,8 @@ def _ensure_raw_path(camera, mediamtx, helpers):
 @streams_bp.route("/streams")
 @login_required
 def streams_page():
-    return render_template("streams.html", user=g.user)
+    # Отдельной страницы streams.html нет — потоки настраиваются в /settings.
+    return redirect("/settings")
 
 
 # ----------------------------------------------------------------------

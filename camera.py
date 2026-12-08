@@ -131,12 +131,19 @@ class Camera:
             os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = ff_opts
 
         params = []
-        if self.open_timeout_ms:
-            params += [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, self.open_timeout_ms]
-        if self.read_timeout_ms:
-            params += [cv2.CAP_PROP_READ_TIMEOUT_MSEC, self.read_timeout_ms]
+        # На старых OpenCV (Jetson) этих констант может не быть.
+        open_timeout_prop = getattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC", None)
+        read_timeout_prop = getattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC", None)
+        if self.open_timeout_ms and open_timeout_prop is not None:
+            params += [open_timeout_prop, self.open_timeout_ms]
+        if self.read_timeout_ms and read_timeout_prop is not None:
+            params += [read_timeout_prop, self.read_timeout_ms]
 
-        cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG, params)
+        try:
+            cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG, params)
+        except TypeError:
+            # Старый OpenCV на Jetson не принимает список параметров.
+            cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
         cap.set(cv2.CAP_PROP_FPS, self.fps)

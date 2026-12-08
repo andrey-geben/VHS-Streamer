@@ -1564,7 +1564,8 @@ def operator_page():
 @app.route("/")
 def root_page():
     """Стартовая страница: приветствие для гостя, камеры для вошедшего."""
-    if getattr(g, "user", None):
+    user = getattr(g, "user", None) or auth_mod.get_current_user() or session.get("user")
+    if user:
         return redirect(url_for("index"))
     return redirect(url_for("welcome_page"))
 

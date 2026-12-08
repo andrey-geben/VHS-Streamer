@@ -1930,6 +1930,28 @@ def integration_snapshot(camera_id):
 
 
 
+_SSO_ONLINE = {"ts": 0.0, "base": "", "ok": False}
+
+
+def _security_online(base: str) -> bool:
+    """Проверка доступности VHS-Security (кэш 15 секунд)."""
+    import time as _time
+
+    now = _time.time()
+    if _SSO_ONLINE["base"] == base and now - _SSO_ONLINE["ts"] < 15:
+        return bool(_SSO_ONLINE["ok"])
+    ok = False
+    try:
+        import requests as _requests
+
+        response = _requests.get(base + "/api/integration/info", timeout=2)
+        ok = response.status_code < 500
+    except Exception:
+        ok = False
+    _SSO_ONLINE.update({"ts": now, "base": base, "ok": ok})
+    return ok
+
+
 def _build_sso_link():
     try:
         import yaml
@@ -1946,6 +1968,8 @@ def _build_sso_link():
         base = str(sec.get("url") or "").rstrip("/")
         secret = str(sec.get("sso_secret") or "")
         if not (base and secret):
+            return ""
+        if not _security_online(base):
             return ""
         user = auth_mod.get_current_user() or _session.get("user")
         if not user:

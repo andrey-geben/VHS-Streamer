@@ -130,6 +130,7 @@
     </nav>
     <div class="vhs-right">
         {% if user %}<span class="vhs-user"><b>{{ user.username }}</b> · {{ user.role }}</span>{% endif %}
+        <button type="button" class="vhs-btn-out" onclick="toggleFullscreen()" title="Полный экран">⛶</button>
         <button id="theme-toggle" class="vhs-btn-out" type="button" title="Тема">🌙</button>
         <button id="pwa-install-btn" class="vhs-btn-out" type="button" style="display:none" title="Установить как приложение">📲</button>
         {% if user %}<a class="vhs-btn-out" href="{{ url_for('logout') }}">Выход</a>{% endif %}

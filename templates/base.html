@@ -105,6 +105,7 @@
         {% if user and user.role == 'admin' %}
         <a href="{{ url_for('tv.tv_admin_page') }}" class="{% if request.endpoint and request.endpoint.startswith('tv.') %}active{% endif %}">Android TV</a>
         <a href="{{ url_for('provisioning.provisioning_page') }}" class="{% if request.endpoint and request.endpoint.startswith('provisioning.') %}active{% endif %}">Развёртывание</a>
+        <a href="{{ url_for('network.network_page') }}" class="{% if request.endpoint == 'network.network_page' %}active{% endif %}">Сеть</a>
         <a href="{{ url_for('settings.settings_page') }}" class="{% if request.endpoint == 'settings.settings_page' %}active{% endif %}">Настройки</a>
 <a href="{{ url_for('password_change') }}" class="{% if request.endpoint == 'password_change' %}active{% endif %}">Пароль</a>
 <a href="{{ url_for('settings_2fa') }}" class="{% if request.endpoint == 'settings_2fa' %}active{% endif %}">2FA</a>

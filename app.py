@@ -164,6 +164,7 @@ from auth import can_access_camera
 from settings_api import settings_bp
 from onvif_server import onvif_bp
 from streams_api import streams_bp, _sync_mediamtx_auth
+from network_api import network_bp
 from diagnostics import diagnostics_bp
 from integrations import integration_bp
 from tv_api import tv_bp
@@ -733,6 +734,7 @@ app.config["HTTPS_PORT"] = int(((server_cfg.get("https") or {}).get("port")) or 
 app.register_blueprint(settings_bp)
 app.register_blueprint(onvif_bp)
 app.register_blueprint(streams_bp)
+app.register_blueprint(network_bp)
 app.register_blueprint(diagnostics_bp)
 app.register_blueprint(integration_bp)
 app.register_blueprint(tv_bp)

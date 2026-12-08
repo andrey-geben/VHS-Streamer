@@ -733,6 +733,48 @@ class OnvifDevice:
 # ----------------------------------------------------------------------
 # Высокоуровневая обёртка: RTSP
 # ----------------------------------------------------------------------
+
+def _endpoint_candidates(endpoint: str) -> list:
+    """Варианты endpoint: камеры часто держат ONVIF не на 80, а на 8899/8000."""
+    from urllib.parse import urlparse, urlunparse
+
+    raw = (endpoint or "").strip()
+    if not raw:
+        return []
+    if "://" not in raw:
+        raw = "http://" + raw
+    parsed = urlparse(raw)
+    host = parsed.hostname or ""
+    if not host:
+        return [raw]
+    path = parsed.path or "/onvif/device_service"
+    if not path or path == "/":
+        path = "/onvif/device_service"
+    ports = []
+    if parsed.port:
+        ports.append(parsed.port)
+    for port in (80, 8899, 8000, 8080):
+        if port not in ports:
+            ports.append(port)
+    candidates = []
+    for port in ports:
+        netloc = host if port == 80 else "%s:%d" % (host, port)
+        candidates.append(urlunparse((parsed.scheme or "http", netloc, path, "", "", "")))
+    return candidates
+
+
+def _try_profiles(endpoint, username, password):
+    """Пробует endpoint и возвращает (device, profiles) или (None, [])."""
+    try:
+        device = OnvifDevice(endpoint, username, password)
+        profiles = device.get_profiles()
+        if profiles:
+            return device, profiles
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("ONVIF %s: %s", endpoint, exc)
+    return None, []
+
+
 def get_rtsp_urls(endpoint: str, username: str = "", password: str = "") -> dict:
     """
     Подключается к камере, собирает все профили с RTSP-адресами.
@@ -755,13 +797,19 @@ def get_rtsp_urls(endpoint: str, username: str = "", password: str = "") -> dict
     }
 
     try:
-        device = OnvifDevice(endpoint, username, password)
-        result["device_info"] = device.get_device_info()
-
-        profiles = device.get_profiles()
+        device = None
+        profiles = []
+        for candidate in _endpoint_candidates(endpoint):
+            device, profiles = _try_profiles(candidate, username, password)
+            if profiles:
+                logger.info("ONVIF endpoint: %s", candidate)
+                break
         if not profiles:
-            result["error"] = "Камера не вернула ни одного профиля"
+            result["error"] = ("Камера не вернула ни одного профиля. "
+                               "Проверены порты 80, 8899, 8000, 8080 — "
+                               "убедитесь, что ONVIF включён и логин/пароль верны.")
             return result
+        result["device_info"] = device.get_device_info()
 
         for p in profiles:
             uri = device.get_stream_uri(p["token"])

@@ -1952,6 +1952,51 @@ def _security_online(base: str) -> bool:
     return ok
 
 
+
+_VIEWER_ONLINE = {"ts": 0.0, "base": "", "ok": False}
+
+
+def _viewer_online(base: str) -> bool:
+    """Проверка доступности VHS-Viewer (кэш 15 секунд)."""
+    import time as _time
+
+    now = _time.time()
+    if _VIEWER_ONLINE["base"] == base and now - _VIEWER_ONLINE["ts"] < 15:
+        return bool(_VIEWER_ONLINE["ok"])
+    ok = False
+    try:
+        import requests as _requests
+
+        response = _requests.get(base + "/api/integration/info", timeout=2)
+        ok = response.status_code < 500
+    except Exception:
+        ok = False
+    _VIEWER_ONLINE.update({"ts": now, "base": base, "ok": ok})
+    return ok
+
+
+def _build_viewer_link():
+    """Ссылка на VHS-Viewer, если он связан и онлайн."""
+    try:
+        import os
+
+        from helper import app_dir
+
+        try:
+            import yaml
+
+            cfg = yaml.safe_load(open(str(app_dir() / "config.yaml"), encoding="utf-8")) or {}
+        except Exception:
+            cfg = app.config.get("APP_CONFIG") or {}
+        viewer = cfg.get("viewer") or {}
+        base = str(viewer.get("url") or os.environ.get("VHS_VIEWER_URL") or "").rstrip("/")
+        if not base or not _viewer_online(base):
+            return ""
+        return base
+    except Exception:
+        return ""
+
+
 def _build_sso_link():
     try:
         import yaml
@@ -2003,6 +2048,7 @@ def _session_value(key):
 
 
 app.jinja_env.globals["sso_link"] = _build_sso_link
+app.jinja_env.globals["viewer_link"] = _build_viewer_link
 
 if __name__ == "__main__":
     # ---- MJPEG-дублирование ----

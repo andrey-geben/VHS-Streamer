@@ -83,51 +83,52 @@
     <link rel="stylesheet" href="/static/css/theme.css?v=7">
     <link rel="stylesheet" href="/static/css/mosaic.css?v=1">
     <link rel="stylesheet" href="/static/css/mobile.css?v=2">
+    <link rel="stylesheet" href="/static/css/vhs-nav.css?v=1">
+    <script src="/static/js/vhs-nav.js?v=1" defer></script>
 </head>
 <body>
-<header class="site-header">
-    <div class="brand">🎥 VHS-Streamer</div>
-    <button class="mobile-menu-btn" id="mobile-menu-btn" type="button"
-            aria-label="Открыть меню" aria-expanded="false">☰</button>
-    <nav id="site-nav">
-        <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Камеры</a>
-<a href="{{ url_for('operator_page') }}" class="{% if request.endpoint == 'operator_page' %}active{% endif %}">Оператор</a>
+<header class="vhs-topbar">
+    <a class="vhs-brand" href="{{ url_for('index') }}">
+        <span class="vhs-logo">VHS</span>
+        <span class="vhs-brand-text"><b>VHS-Streamer</b><small>потоки · ONVIF · архив</small></span>
+    </a>
+    <button class="vhs-burger" id="vhs-burger" type="button" aria-label="Меню" aria-expanded="false">☰</button>
+    <nav class="vhs-menu" id="vhs-menu">
+        <a class="vhs-link{% if request.endpoint == 'index' %} active{% endif %}" href="{{ url_for('index') }}">Камеры</a>
+        <a class="vhs-link{% if request.endpoint == 'operator_page' %} active{% endif %}" href="{{ url_for('operator_page') }}">Оператор</a>
         {% if archive_available() %}
-        <a href="{{ url_for('archive_page') }}" class="{% if request.endpoint == 'archive_page' %}active{% endif %}">Архив</a>
+        <a class="vhs-link{% if request.endpoint == 'archive_page' %} active{% endif %}" href="{{ url_for('archive_page') }}">Архив</a>
         {% else %}
-        <span class="nav-disabled" title="Архив недоступен: не настроено внешнее хранилище"
-              style="color:#5b6673;cursor:not-allowed;margin-left:18px;padding:6px 10px;">Архив</span>
+        <span class="vhs-disabled" title="Архив недоступен: не настроено внешнее хранилище">Архив</span>
         {% endif %}
-        
-        {% set _sso = sso_link() %}{% if _sso %}<a href="{{ _sso }}" target="_blank" rel="noopener">Охрана</a>{% endif %}
-        {% set _viewer = viewer_link() %}{% if _viewer %}<a href="{{ _viewer }}" target="_blank" rel="noopener">Аналитика</a>{% endif %}
-        <a href="{{ url_for('help_page') }}" class="{% if request.endpoint == 'help_page' %}active{% endif %}">Справка</a>
+        {% set _sso = sso_link() %}{% if _sso %}<a class="vhs-link vhs-external" href="{{ _sso }}" target="_blank" rel="noopener">Охрана</a>{% endif %}
+        {% set _viewer = viewer_link() %}{% if _viewer %}<a class="vhs-link vhs-external" href="{{ _viewer }}" target="_blank" rel="noopener">Аналитика</a>{% endif %}
+        <a class="vhs-link{% if request.endpoint == 'help_page' %} active{% endif %}" href="{{ url_for('help_page') }}">Справка</a>
         {% if user and user.role == 'admin' %}
-        <a href="{{ url_for('tv.tv_admin_page') }}" class="{% if request.endpoint and request.endpoint.startswith('tv.') %}active{% endif %}">Android TV</a>
-        <a href="{{ url_for('provisioning.provisioning_page') }}" class="{% if request.endpoint and request.endpoint.startswith('provisioning.') %}active{% endif %}">Развёртывание</a>
-        <a href="{{ url_for('network.network_page') }}" class="{% if request.endpoint == 'network.network_page' %}active{% endif %}">Сеть</a>
-        <a href="{{ url_for('settings.settings_page') }}" class="{% if request.endpoint == 'settings.settings_page' %}active{% endif %}">Настройки</a>
-<a href="{{ url_for('password_change') }}" class="{% if request.endpoint == 'password_change' %}active{% endif %}">Пароль</a>
-<a href="{{ url_for('settings_2fa') }}" class="{% if request.endpoint == 'settings_2fa' %}active{% endif %}">2FA</a>
-<a href="{{ url_for('stream_diagnostics') }}" class="{% if request.endpoint == 'stream_diagnostics' %}active{% endif %}">Диагностика</a>
-<a href="{{ url_for('system_updates') }}" class="{% if request.endpoint == 'system_updates' %}active{% endif %}">Обновления</a>
-        <a href="{{ url_for('integrations.system_page') }}" class="{% if request.endpoint == 'integrations.system_page' %}active{% endif %}">Система</a>
-        <a href="{{ url_for('api_status') }}">API</a>
+        <a class="vhs-link{% if request.endpoint and request.endpoint.startswith('tv.') %} active{% endif %}" href="{{ url_for('tv.tv_admin_page') }}">Android TV</a>
+        <a class="vhs-link{% if request.endpoint and request.endpoint.startswith('provisioning.') %} active{% endif %}" href="{{ url_for('provisioning.provisioning_page') }}">Развёртывание</a>
+        <div class="vhs-dropdown">
+            <button class="vhs-link vhs-drop-btn" type="button">Настройки <span class="vhs-caret">▾</span></button>
+            <div class="vhs-submenu">
+                <a href="{{ url_for('settings.settings_page') }}">Настройки <small>камеры · потоки</small></a>
+                <a href="{{ url_for('network.network_page') }}">Сеть <small>IP · DHCP</small></a>
+                <a href="{{ url_for('password_change') }}">Пароль</a>
+                <a href="{{ url_for('settings_2fa') }}">2FA</a>
+                <a href="{{ url_for('stream_diagnostics') }}">Диагностика <small>потоки</small></a>
+                <a href="{{ url_for('system_updates') }}">Обновления</a>
+                <div class="vhs-sep"></div>
+                <a href="{{ url_for('integrations.system_page') }}">Система <small>модули VHS</small></a>
+                <a href="{{ url_for('api_status') }}">API</a>
+            </div>
+        </div>
         {% endif %}
-                {% if user %}
-            <span class="user">{{ user.username }} ({{ user.role }})</span>
-            <a href="{{ url_for('logout') }}">Выход</a>
-        {% endif %}
-        <button id="theme-toggle" class="theme-toggle" type="button"
-                title="Переключить тему (тёмная / светлая)">🌙</button>
-        <button id="pwa-install-btn" type="button"
-                style="display:none; background:#2a6df4; color:#fff;
-                       border:none; border-radius:4px; padding:6px 10px;
-                       cursor:pointer; font-size:0.9em; margin-left:18px;"
-                title="Установить VHS-Streamer как приложение">
-            📲 Установить
-        </button>
     </nav>
+    <div class="vhs-right">
+        {% if user %}<span class="vhs-user"><b>{{ user.username }}</b> · {{ user.role }}</span>{% endif %}
+        <button id="theme-toggle" class="vhs-btn-out" type="button" title="Тема">🌙</button>
+        <button id="pwa-install-btn" class="vhs-btn-out" type="button" style="display:none" title="Установить как приложение">📲</button>
+        {% if user %}<a class="vhs-btn-out" href="{{ url_for('logout') }}">Выход</a>{% endif %}
+    </div>
 </header>
 <main>
     {% block content %}{% endblock %}

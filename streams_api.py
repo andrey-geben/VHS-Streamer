@@ -21,7 +21,7 @@ import requests
 import yaml
 
 from flask import (
-    Blueprint, jsonify, request, render_template, current_app, g,
+    Blueprint, jsonify, request, render_template, current_app, g, redirect,
 )
 
 from auth import login_required, admin_required, can_access_camera

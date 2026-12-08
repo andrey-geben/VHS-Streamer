@@ -1,67 +1,73 @@
 {% extends "base.html" %}
 {% block title %}Сеть — VHS-Streamer{% endblock %}
 {% block content %}
-<div class="settings">
-  <div class="toolbar">
-    <div><div class="kicker">Система</div><h1>Сеть устройства</h1></div>
-    <a class="button" href="{{ url_for('settings.settings_page') }}">← Настройки</a>
+<div class="vhs-page">
+  <div class="vhs-page-head">
+    <div>
+      <div class="vhs-kicker">Система</div>
+      <h1>Сеть устройства</h1>
+      <p class="vhs-subtitle">Просмотр интерфейсов и настройка IPv4 через NetworkManager. Здесь же — аварийный доступ, если DHCP не отвечает.</p>
+    </div>
+    <div class="vhs-actions">
+      <a class="vhs-btn ghost" href="{{ url_for('settings.settings_page') }}">← Настройки</a>
+    </div>
   </div>
 
-  <section class="card">
-    <h2>Доступ к устройству</h2>
-    <p class="muted">Если DHCP не отвечает или IP потерян, подключитесь к Jetson тем же кабелем и откройте один из адресов:</p>
-    <ul class="muted" style="font-size:12px;line-height:1.8">
+  <section class="vhs-card">
+    <div class="vhs-card-head"><h2>Доступ к устройству</h2><span class="vhs-badge">резервный вход</span></div>
+    <p class="vhs-hint" style="margin:0 0 10px">Если DHCP не отвечает или IP потерян, подключитесь к Jetson тем же кабелем и откройте один из адресов:</p>
+    <ul class="vhs-hint" style="font-size:12px;line-height:1.9;margin:0 0 12px;padding-left:18px">
       <li><b>http://{{ hostname }}.local:8100</b> — mDNS (если на клиенте поддерживается Bonjour/Avahi)</li>
-      <li><b>http://169.254.10.10:8100</b> — аварийный link-local адрес (включите кнопкой ниже)</li>
+      <li><b>http://169.254.10.10:8100</b> — аварийный link-local адрес (включается кнопкой ниже)</li>
       <li>На клиенте задайте адрес из той же подсети: <code>169.254.10.2/16</code></li>
     </ul>
-    <div style="margin-top:10px">
-      <button type="button" id="fallback-toggle">Включить аварийный адрес 169.254.10.10</button>
-      <span class="muted" id="fallback-status" style="margin-left:8px;font-size:12px"></span>
+    <div class="vhs-actions">
+      <button type="button" id="fallback-toggle" class="vhs-btn">Включить аварийный адрес 169.254.10.10</button>
+      <span class="vhs-hint" id="fallback-status"></span>
     </div>
-    <p class="muted" style="margin-top:10px;font-size:11px">Если ничего не помогает — подключите монитор/клавиатуру к Jetson или используйте последовательный порт: <code>sudo nmcli device status</code>.</p>
+    <p class="vhs-hint" style="margin-top:10px">Если ничего не помогает — монитор/клавиатура или последовательный порт: <code>sudo nmcli device status</code>.</p>
   </section>
 
-  <section class="card">
-    <h2>Интерфейсы</h2>
-    <table class="about-table" id="iface-table">
+  <section class="vhs-card">
+    <div class="vhs-card-head"><h2>Интерфейсы</h2><span class="vhs-badge" id="iface-count">—</span></div>
+    <table class="vhs-table" id="iface-table">
       <thead><tr><th>Интерфейс</th><th>Подключение</th><th>Состояние</th><th>Адреса</th><th>Режим</th><th>Шлюз</th><th>DNS</th></tr></thead>
-      <tbody><tr><td colspan="7" class="muted">Загрузка…</td></tr></tbody>
+      <tbody><tr><td colspan="7" class="vhs-hint">Загрузка…</td></tr></tbody>
     </table>
   </section>
 
-  <section class="card">
-    <h2>Настройка IPv4</h2>
-    <p class="muted">Изменения применяются через NetworkManager и сохраняются после перезагрузки.</p>
-    <form id="net-form" class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:760px">
-      <label>Подключение
-        <select id="net-connection" name="connection"></select>
+  <section class="vhs-card">
+    <div class="vhs-card-head"><h2>Настройка IPv4</h2><span class="vhs-badge warn">осторожно</span></div>
+    <p class="vhs-hint" style="margin:0 0 12px">Изменения применяются через NetworkManager и сохраняются после перезагрузки. Без подтверждения в течение 3 минут настройки откатятся автоматически.</p>
+    <form id="net-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;max-width:820px">
+      <label class="vhs-field">Подключение
+        <select id="net-connection" name="connection" class="vhs-select"></select>
       </label>
-      <label>Режим
-        <select id="net-mode" name="mode">
+      <label class="vhs-field">Режим
+        <select id="net-mode" name="mode" class="vhs-select">
           <option value="dhcp">DHCP (автоматически)</option>
           <option value="static">Статический IP</option>
         </select>
       </label>
-      <label>IP-адрес
-        <input id="net-address" name="address" placeholder="192.168.1.50">
+      <label class="vhs-field">IP-адрес
+        <input id="net-address" name="address" class="vhs-input" placeholder="192.168.1.50">
       </label>
-      <label>Маска (префикс)
-        <input id="net-prefix" name="prefix" type="number" min="8" max="32" value="24">
+      <label class="vhs-field">Маска (префикс)
+        <input id="net-prefix" name="prefix" type="number" min="8" max="32" value="24" class="vhs-input">
       </label>
-      <label>Шлюз
-        <input id="net-gateway" name="gateway" placeholder="192.168.1.1">
+      <label class="vhs-field">Шлюз
+        <input id="net-gateway" name="gateway" class="vhs-input" placeholder="192.168.1.1">
       </label>
-      <label>DNS (через запятую)
-        <input id="net-dns" name="dns" placeholder="192.168.1.1, 8.8.8.8">
+      <label class="vhs-field">DNS (через запятую)
+        <input id="net-dns" name="dns" class="vhs-input" placeholder="192.168.1.1, 8.8.8.8">
       </label>
-      <div style="grid-column:1/-1">
-        <button type="submit" class="primary">Применить</button>
-        <button type="button" id="net-confirm" style="display:none">Подтвердить настройки</button>
-        <span class="muted" id="net-status" style="margin-left:10px;font-size:12px"></span>
+      <div style="grid-column:1/-1" class="vhs-actions">
+        <button type="submit" class="vhs-btn primary">Применить</button>
+        <button type="button" id="net-confirm" class="vhs-btn" style="display:none">Подтвердить настройки</button>
+        <span class="vhs-hint" id="net-status"></span>
       </div>
     </form>
-    <p class="muted" style="margin-top:12px;font-size:11px">⚠️ При смене IP текущая сессия может прерваться. Если это произойдёт — откройте устройство по новому адресу или через link-local.</p>
+    <p class="vhs-hint" style="margin-top:12px">⚠️ При смене IP текущая сессия может прерваться. Тогда откройте устройство по новому адресу или через link-local.</p>
   </section>
 </div>
 <script>
@@ -72,7 +78,7 @@
   function setStatus(text, error) {
     const el = $("net-status");
     el.textContent = text;
-    el.style.color = error ? "#ff9aa2" : "#8ba6b2";
+    el.style.color = error ? "#ff9aa2" : "#8fa8ba";
   }
 
   async function load() {
@@ -80,13 +86,16 @@
       const r = await fetch("/api/system/network", { credentials: "same-origin" });
       const data = await r.json();
       hostname = data.hostname || hostname;
-      const rows = (data.interfaces || []).map((item) =>
-        "<tr><td>" + item.device + "</td><td>" + (item.connection || "—") +
-        "</td><td>" + (item.state || "—") + "</td><td>" + (item.addresses || []).join("<br>") +
-        "</td><td>" + (item.dhcp ? "DHCP" : "статический") +
-        "</td><td>" + (item.gateway || "—") + "</td><td>" + (item.dns || "—") + "</td></tr>"
-      ).join("");
-      $("iface-table").querySelector("tbody").innerHTML = rows || '<tr><td colspan="7" class="muted">Интерфейсы не найдены</td></tr>';
+      const rows = (data.interfaces || []).map((item) => {
+        const online = item.state === "activated" || item.state === "connected";
+        return "<tr><td><b>" + item.device + "</b></td><td>" + (item.connection || "—") +
+          '</td><td><span class="vhs-badge ' + (online ? "ok" : "warn") + '">' + (item.state || "—") + "</span>" +
+          "</td><td>" + (item.addresses || []).join("<br>") +
+          '</td><td><span class="vhs-badge">' + (item.dhcp ? "DHCP" : "static") + "</span>" +
+          "</td><td>" + (item.gateway || "—") + "</td><td>" + (item.dns || "—") + "</td></tr>";
+      }).join("");
+      $("iface-table").querySelector("tbody").innerHTML = rows || '<tr><td colspan="7" class="vhs-hint">Интерфейсы не найдены</td></tr>';
+      $("iface-count").textContent = ((data.interfaces || []).length) + " интерфейс(а)";
       $("net-connection").innerHTML = (data.connections || []).map((item) =>
         '<option value="' + item.name + '">' + item.name + " (" + (item.device || "—") + ", " + item.state + ")</option>"
       ).join("");
@@ -144,7 +153,7 @@
       const data = await r.json();
       setStatus(data.ok ? (data.message || "применено") : ("Ошибка: " + (data.error || data.message)), !data.ok);
       if (data.ok) {
-        $("net-confirm").style.display = "inline-block";
+        $("net-confirm").style.display = "inline-flex";
         setStatus("Настройки применены. Подтвердите в течение 3 минут, иначе будет автоматический откат.", false);
       }
       await load();
